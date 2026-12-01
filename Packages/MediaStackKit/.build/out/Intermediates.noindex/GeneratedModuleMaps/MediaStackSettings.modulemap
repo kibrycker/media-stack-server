@@ -1,4 +1,0 @@
-module MediaStackSettings {
-header "MediaStackSettings-Swift.h"
-export *
-}

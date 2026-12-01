@@ -1,4 +1,0 @@
-module MediaStackCore {
-header "MediaStackCore-Swift.h"
-export *
-}

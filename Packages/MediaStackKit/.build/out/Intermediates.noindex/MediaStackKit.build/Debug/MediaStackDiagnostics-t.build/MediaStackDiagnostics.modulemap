@@ -1,4 +1,0 @@
-module MediaStackDiagnostics {
-header "MediaStackDiagnostics-Swift.h"
-export *
-}

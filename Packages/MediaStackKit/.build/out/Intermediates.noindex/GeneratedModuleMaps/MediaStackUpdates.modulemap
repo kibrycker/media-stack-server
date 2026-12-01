@@ -1,4 +1,0 @@
-module MediaStackUpdates {
-header "MediaStackUpdates-Swift.h"
-export *
-}

@@ -1,4 +1,0 @@
-module MediaStackSolver {
-header "MediaStackSolver-Swift.h"
-export *
-}

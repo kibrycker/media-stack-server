@@ -1,4 +1,0 @@
-module MediaStackIntegrations {
-header "MediaStackIntegrations-Swift.h"
-export *
-}

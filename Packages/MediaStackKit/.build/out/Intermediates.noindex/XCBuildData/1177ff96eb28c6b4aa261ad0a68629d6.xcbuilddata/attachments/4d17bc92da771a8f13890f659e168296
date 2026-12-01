@@ -1,4 +1,0 @@
-module MediaStackKit {
-header "MediaStackKit-Swift.h"
-export *
-}

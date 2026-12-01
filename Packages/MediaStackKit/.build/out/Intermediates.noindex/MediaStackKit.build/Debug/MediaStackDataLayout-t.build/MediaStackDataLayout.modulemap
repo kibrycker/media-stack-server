@@ -1,4 +1,0 @@
-module MediaStackDataLayout {
-header "MediaStackDataLayout-Swift.h"
-export *
-}
