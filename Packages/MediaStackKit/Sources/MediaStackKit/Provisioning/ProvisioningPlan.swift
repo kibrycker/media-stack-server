@@ -1,0 +1,486 @@
+import Foundation
+
+/// Builds the ordered, idempotent provisioning steps for every component.
+///
+/// Steps are closures instead of classes so the plan stays a value that can be
+/// created from the current settings. The ledger decides which ones already ran;
+/// each step is still written to converge when executed again.
+struct ProvisioningPlan: Sendable {
+    let preparation: ComponentPreparation
+
+    init(preparation: ComponentPreparation) {
+        self.preparation = preparation
+    }
+
+    func steps() -> [ComponentID: [ProvisioningStep]] {
+        [
+            ComponentID("jellyfin"): jellyfinSteps(),
+            ComponentID("sonarr"): sonarrSteps(),
+            ComponentID("radarr"): radarrSteps(),
+            ComponentID("transmission"): transmissionSteps(),
+            ComponentID("prowlarr"): prowlarrSteps(),
+            ComponentID("bazarr"): bazarrSteps(),
+            ComponentID("seerr"): seerrSteps(),
+        ]
+    }
+
+    // MARK: - Jellyfin
+
+    private func jellyfinSteps() -> [ProvisioningStep] {
+        let preparation = self.preparation
+
+        let wizard = ProvisioningStep(id: "jellyfin.wizard") { _ in
+            let client = JellyfinClient(port: preparation.port(for: ComponentID("jellyfin")))
+            let info = try await client.publicInfo()
+            if info["startupWizardCompleted"]?.boolValue == true {
+                guard try preparation.secrets.value(
+                    ProvisioningSecretKey.jellyfinAdminPassword
+                ) != nil else {
+                    throw ProvisioningStepError(
+                        message: "Мастер Jellyfin уже завершён, но пароль администратора "
+                            + "отсутствует в Keychain. Сбросьте пароль в Jellyfin вручную."
+                    )
+                }
+                return
+            }
+            let password = try preparation.secrets.ensure(
+                ProvisioningSecretKey.jellyfinAdminPassword,
+                kind: .password
+            )
+            try await client.ensureWizard(adminName: "admin", password: password)
+        }
+
+        let apiKey = ProvisioningStep(id: "jellyfin.api-key") { _ in
+            if try preparation.secrets.value(ProvisioningSecretKey.jellyfinAPIKey) != nil {
+                return
+            }
+            let client = JellyfinClient(port: preparation.port(for: ComponentID("jellyfin")))
+            guard let password = try preparation.secrets.value(
+                ProvisioningSecretKey.jellyfinAdminPassword
+            ) else {
+                throw ProvisioningStepError(message: "Пароль администратора Jellyfin не найден")
+            }
+            let token = try await client.authenticate(username: "admin", password: password)
+            let key = try await client.findOrCreateAPIKey(
+                appName: "MediaStack",
+                userToken: token
+            )
+            try preparation.secrets.store.setSecret(
+                key,
+                for: ProvisioningSecretKey.jellyfinAPIKey
+            )
+        }
+
+        let libraries = ProvisioningStep(id: "jellyfin.libraries") { context in
+            guard let key = try preparation.secrets.value(
+                ProvisioningSecretKey.jellyfinAPIKey
+            ) else {
+                throw ProvisioningStepError(message: "API-ключ Jellyfin не найден")
+            }
+            let paths = ProvisioningPaths(settings: context.settings, layout: context.layout)
+            try paths.createDirectories()
+            let client = JellyfinClient(port: preparation.port(for: ComponentID("jellyfin")))
+            try await client.ensureLibrary(
+                name: "Movies",
+                collectionType: "movies",
+                paths: [paths.movies.path],
+                apiKey: key
+            )
+            try await client.ensureLibrary(
+                name: "TV",
+                collectionType: "tvshows",
+                paths: [paths.tv.path],
+                apiKey: key
+            )
+            for (index, extra) in paths.extraLibraries.enumerated() {
+                try await client.ensureLibrary(
+                    name: "Медиатека \(index + 1)",
+                    collectionType: nil,
+                    paths: [extra.path],
+                    apiKey: key
+                )
+            }
+        }
+
+        return [wizard, apiKey, libraries]
+    }
+
+    // MARK: - Sonarr / Radarr
+
+    private func sonarrSteps() -> [ProvisioningStep] {
+        arrSteps(
+            id: ComponentID("sonarr"),
+            secretKey: ProvisioningSecretKey.sonarrAPIKey,
+            kind: .sonarr
+        )
+    }
+
+    private func radarrSteps() -> [ProvisioningStep] {
+        arrSteps(
+            id: ComponentID("radarr"),
+            secretKey: ProvisioningSecretKey.radarrAPIKey,
+            kind: .radarr
+        )
+    }
+
+    private enum ArrKind {
+        case sonarr
+        case radarr
+
+        var servarr: ServarrKind {
+            self == .sonarr ? .sonarr : .radarr
+        }
+
+        var rootFolder: (ProvisioningPaths) -> URL {
+            { self == .sonarr ? $0.tv : $0.movies }
+        }
+    }
+
+    private func arrSteps(
+        id: ComponentID,
+        secretKey: String,
+        kind: ArrKind
+    ) -> [ProvisioningStep] {
+        let preparation = self.preparation
+
+        let config = ProvisioningStep(id: "\(id.rawValue).config") { context in
+            let key = try preparation.secrets.ensure(secretKey)
+            try ServarrConfigFile.ensure(
+                dataDirectory: context.layout.dataDirectory(id),
+                values: .init(port: preparation.port(for: id), apiKey: key)
+            )
+        }
+
+        let rootFolder = ProvisioningStep(id: "\(id.rawValue).root-folder") { context in
+            guard let key = try preparation.secrets.value(secretKey) else {
+                throw ProvisioningStepError(message: "API-ключ \(kind.servarr.displayName) не найден")
+            }
+            let paths = ProvisioningPaths(settings: context.settings, layout: context.layout)
+            try paths.createDirectories()
+            let client = ServarrClient(
+                kind: kind.servarr,
+                port: preparation.port(for: id),
+                apiKey: key
+            )
+            try await client.ensureRootFolder(path: kind.rootFolder(paths).path)
+        }
+
+        let downloadClient = ProvisioningStep(id: "\(id.rawValue).download-client") { _ in
+            guard let key = try preparation.secrets.value(secretKey),
+                  let transmissionPassword = try preparation.secrets.value(
+                    ProvisioningSecretKey.transmissionPassword
+                  ) else {
+                throw ProvisioningStepError(message: "Не хватает ключей для клиента загрузки")
+            }
+            let client = ServarrClient(
+                kind: kind.servarr,
+                port: preparation.port(for: id),
+                apiKey: key
+            )
+            let existing = try await client.downloadClients()
+            if existing.contains(where: { $0["implementation"]?.stringValue == "Transmission" }) {
+                return
+            }
+            let schema = try await client.downloadClientSchema()
+            guard let template = schema
+                .compactMap({ APISchemaTemplate($0, implementation: "Transmission") })
+                .first else {
+                throw ProvisioningStepError(
+                    message: "\(kind.servarr.displayName) не поддерживает Transmission"
+                )
+            }
+            let overrides: [String: JSONValue] = [
+                "host": "127.0.0.1",
+                "port": .number(Double(preparation.port(for: ComponentID("transmission")))),
+                "useSsl": false,
+                "urlBase": "/transmission/",
+                "username": "mediastack",
+                "password": .string(transmissionPassword),
+                "addPaused": false,
+            ]
+            try await client.createDownloadClient(
+                template: template,
+                name: "Transmission",
+                overrides: overrides
+            )
+        }
+
+        return [config, rootFolder, downloadClient]
+    }
+
+    // MARK: - Transmission
+
+    private func transmissionSteps() -> [ProvisioningStep] {
+        let preparation = self.preparation
+
+        return [
+            ProvisioningStep(id: "transmission.rpc") { context in
+                guard let password = try preparation.secrets.value(
+                    ProvisioningSecretKey.transmissionPassword
+                ) else {
+                    throw ProvisioningStepError(message: "Пароль RPC Transmission не найден")
+                }
+                let client = TransmissionClient(
+                    port: preparation.port(for: ComponentID("transmission")),
+                    username: "mediastack",
+                    password: password
+                )
+                let paths = ProvisioningPaths(settings: context.settings, layout: context.layout)
+                let session = try await client.sessionGet()
+                if session["download-dir"]?.stringValue != paths.downloads.path {
+                    try await client.sessionSet([
+                        "download-dir": .string(paths.downloads.path),
+                    ])
+                }
+            },
+        ]
+    }
+
+    // MARK: - Prowlarr
+
+    private func prowlarrSteps() -> [ProvisioningStep] {
+        let preparation = self.preparation
+        let id = ComponentID("prowlarr")
+
+        let config = ProvisioningStep(id: "prowlarr.config") { context in
+            let key = try preparation.secrets.ensure(ProvisioningSecretKey.prowlarrAPIKey)
+            try ServarrConfigFile.ensure(
+                dataDirectory: context.layout.dataDirectory(id),
+                values: .init(port: preparation.port(for: id), apiKey: key)
+            )
+        }
+
+        let applications = ProvisioningStep(id: "prowlarr.applications") { _ in
+            guard let key = try preparation.secrets.value(ProvisioningSecretKey.prowlarrAPIKey)
+            else {
+                throw ProvisioningStepError(message: "API-ключ Prowlarr не найден")
+            }
+            let client = ServarrClient(
+                kind: .prowlarr,
+                port: preparation.port(for: id),
+                apiKey: key
+            )
+            let existing = try await client.applications()
+            let schema = try await client.applicationSchema()
+
+            for (kind, secretKey, implementation) in [
+                (ServarrKind.sonarr, ProvisioningSecretKey.sonarrAPIKey, "Sonarr"),
+                (ServarrKind.radarr, ProvisioningSecretKey.radarrAPIKey, "Radarr"),
+            ] {
+                let name = implementation
+                if existing.contains(where: { $0["name"]?.stringValue == name }) {
+                    continue
+                }
+                guard let apiKey = try preparation.secrets.value(secretKey),
+                      let template = schema
+                        .compactMap({ APISchemaTemplate($0, implementation: implementation) })
+                        .first else {
+                    throw ProvisioningStepError(
+                        message: "Не удалось подготовить приложение \(implementation)"
+                    )
+                }
+                let overrides: [String: JSONValue] = [
+                    "prowlarrUrl": .string(
+                        "http://127.0.0.1:\(preparation.port(for: id))"
+                    ),
+                    "baseUrl": .string(
+                        "http://127.0.0.1:\(preparation.port(for: ComponentID(kind.rawValue)))"
+                    ),
+                    "apiKey": .string(apiKey),
+                ]
+                try await client.createApplication(
+                    template: template,
+                    name: name,
+                    overrides: overrides
+                )
+            }
+        }
+
+        let proxy = ProvisioningStep(id: "prowlarr.solver-proxy") { _ in
+            guard let key = try preparation.secrets.value(ProvisioningSecretKey.prowlarrAPIKey)
+            else {
+                throw ProvisioningStepError(message: "API-ключ Prowlarr не найден")
+            }
+            let client = ServarrClient(
+                kind: .prowlarr,
+                port: preparation.port(for: id),
+                apiKey: key
+            )
+            let existing = try await client.indexerProxies()
+            if existing.contains(where: { $0["implementation"]?.stringValue == "FlareSolverr" }) {
+                return
+            }
+            let schema = try await client.indexerProxySchema()
+            guard let template = schema
+                .compactMap({ APISchemaTemplate($0, implementation: "FlareSolverr") })
+                .first else {
+                throw ProvisioningStepError(message: "Prowlarr не поддерживает FlareSolverr")
+            }
+            let solverPort = preparation.port(for: ComponentID("solver"))
+            try await client.createIndexerProxy(
+                template: template,
+                name: "MediaStack Solver",
+                overrides: [
+                    "host": .string("http://127.0.0.1:\(solverPort)/"),
+                    "requestTimeout": 60,
+                ]
+            )
+        }
+
+        return [config, applications, proxy]
+    }
+
+    // MARK: - Bazarr
+
+    private func bazarrSteps() -> [ProvisioningStep] {
+        let preparation = self.preparation
+        let id = ComponentID("bazarr")
+
+        let connections = ProvisioningStep(id: "bazarr.connections") { context in
+            let client = BazarrClient(
+                port: preparation.port(for: id),
+                dataDirectory: context.layout.dataDirectory(id)
+            )
+            guard let apiKey = try preparation.secrets.value(
+                ProvisioningSecretKey.bazarrAPIKey
+            ) else {
+                throw ProvisioningStepError(message: "API-ключ Bazarr не найден")
+            }
+            guard let sonarrKey = try preparation.secrets.value(
+                ProvisioningSecretKey.sonarrAPIKey
+            ), let radarrKey = try preparation.secrets.value(
+                ProvisioningSecretKey.radarrAPIKey
+            ) else {
+                throw ProvisioningStepError(message: "Ключи Sonarr/Radarr не найдены")
+            }
+            try await client.configureArrConnections(
+                apiKey: apiKey,
+                sonarr: (
+                    port: preparation.port(for: ComponentID("sonarr")),
+                    apiKey: sonarrKey
+                ),
+                radarr: (
+                    port: preparation.port(for: ComponentID("radarr")),
+                    apiKey: radarrKey
+                ),
+                languages: ["ru", "en"]
+            )
+            try await client.ensureLanguageProfile(
+                apiKey: apiKey,
+                languages: ["ru", "en"]
+            )
+            // An empty health list means Bazarr accepted both *arr instances and
+            // has a language profile assigned; connectivity errors would appear
+            // as root-folder issues here.
+            let issues = try await client.health(apiKey: apiKey)
+            if !issues.isEmpty {
+                let summary = issues
+                    .compactMap { $0["issue"]?.stringValue }
+                    .joined(separator: "; ")
+                throw ProvisioningStepError(
+                    message: "Bazarr сообщает о проблемах: \(summary)"
+                )
+            }
+        }
+
+        return [connections]
+    }
+
+    // MARK: - Seerr
+
+    private func seerrSteps() -> [ProvisioningStep] {
+        let preparation = self.preparation
+        let id = ComponentID("seerr")
+
+        let jellyfin = ProvisioningStep(id: "seerr.jellyfin") { context in
+            let client = SeerrClient(
+                port: preparation.port(for: id),
+                dataDirectory: context.layout.dataDirectory(id)
+            )
+            let jellyfinSettings = try client.jellyfinSettings()
+            let configured = jellyfinSettings?["ip"]?.stringValue?.isEmpty == false
+            if !configured {
+                guard let password = try preparation.secrets.value(
+                    ProvisioningSecretKey.jellyfinAdminPassword
+                ) else {
+                    throw ProvisioningStepError(message: "Пароль администратора Jellyfin не найден")
+                }
+                try await client.loginWithJellyfin(
+                    hostname: "127.0.0.1",
+                    port: preparation.port(for: ComponentID("jellyfin")),
+                    username: "admin",
+                    password: password
+                )
+            }
+            var key: String?
+            for _ in 0..<40 {
+                key = client.apiKey()
+                if key != nil { break }
+                try await Task.sleep(for: .milliseconds(500))
+            }
+            guard let key else {
+                throw ProvisioningStepError(message: "Seerr не создал API-ключ")
+            }
+            try preparation.secrets.store.setSecret(
+                key,
+                for: ProvisioningSecretKey.seerrAPIKey
+            )
+        }
+
+        let arrServers = ProvisioningStep(id: "seerr.arr") { context in
+            guard let seerrKey = try preparation.secrets.value(
+                ProvisioningSecretKey.seerrAPIKey
+            ) else {
+                throw ProvisioningStepError(message: "API-ключ Seerr не найден")
+            }
+            let paths = ProvisioningPaths(settings: context.settings, layout: context.layout)
+            let client = SeerrClient(
+                port: preparation.port(for: id),
+                dataDirectory: context.layout.dataDirectory(id)
+            )
+
+            for (kind, secretKey, path) in [
+                (ServarrKind.sonarr, ProvisioningSecretKey.sonarrAPIKey, paths.tv),
+                (ServarrKind.radarr, ProvisioningSecretKey.radarrAPIKey, paths.movies),
+            ] {
+                guard let arrKey = try preparation.secrets.value(secretKey) else {
+                    throw ProvisioningStepError(
+                        message: "API-ключ \(kind.displayName) не найден"
+                    )
+                }
+                let arr = ServarrClient(
+                    kind: kind,
+                    port: preparation.port(for: ComponentID(kind.rawValue)),
+                    apiKey: arrKey
+                )
+                let profiles = try await arr.qualityProfiles()
+                let profile = profiles.first(where: {
+                    $0["name"]?.stringValue == "HD-1080p"
+                }) ?? profiles.first
+                let roots = try await arr.rootFolders()
+                let root = roots.first(where: {
+                    $0["path"]?.stringValue?
+                        .trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+                        == path.path.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+                }) ?? roots.first
+                try await client.ensureArrServer(
+                    kind: kind,
+                    hostname: "127.0.0.1",
+                    port: preparation.port(for: ComponentID(kind.rawValue)),
+                    arrAPIKey: arrKey,
+                    profileID: profile?["id"]?.intValue ?? 1,
+                    profileName: profile?["name"]?.stringValue ?? "HD-1080p",
+                    rootFolder: root?["path"]?.stringValue ?? path.path,
+                    apiKey: seerrKey
+                )
+            }
+        }
+
+        return [jellyfin, arrServers]
+    }
+}
+
+struct ProvisioningStepError: Error, LocalizedError {
+    let message: String
+    var errorDescription: String? { message }
+}

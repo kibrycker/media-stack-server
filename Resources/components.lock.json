@@ -1,0 +1,337 @@
+{
+  "schemaVersion": 1,
+  "components": [
+    {
+      "id": "jellyfin",
+      "displayName": "Jellyfin",
+      "version": "12.4",
+      "directory": "jellyfin/12.4",
+      "executable": "jellyfin",
+      "arguments": [
+        "--datadir",
+        "{dataDir}",
+        "--configdir",
+        "{configDir}",
+        "--cachedir",
+        "{cacheDir}",
+        "--logdir",
+        "{logDir}",
+        "--ffmpeg",
+        "{ffmpeg}",
+        "--service"
+      ],
+      "environment": {},
+      "defaultPort": 8096,
+      "health": {
+        "kind": "http",
+        "path": "/health",
+        "expectedStatus": 200,
+        "timeoutSeconds": 180,
+        "intervalSeconds": 2
+      },
+      "webPath": "/",
+      "dependsOn": [],
+      "license": "GPL-2.0-or-later",
+      "required": true,
+      "artifacts": [
+        {
+          "url": "https://github.com/jellyfin/jellyfin-ffmpeg/releases/download/v8.1.3-2/jellyfin-ffmpeg_8.1.3-2_portable_macarm64-gpl.tar.xz",
+          "sha256": "d898cc819e7c4e9219d6410ddbdaada0838f14bec6ff89e283639915394cb43f",
+          "kind": "archive"
+        },
+        {
+          "url": "https://repo.jellyfin.org/files/server/macos/stable/v12.4/arm64/jellyfin_12.4-arm64.tar.xz",
+          "sha256": "c107d4e0d85e8ba12924c9114d2a8ad43e9d83540a67923dbef788b93311fe2d",
+          "kind": "archive"
+        }
+      ],
+      "runtime": "dotnet"
+    },
+    {
+      "id": "sonarr",
+      "displayName": "Sonarr",
+      "version": "4.0.20.3014",
+      "directory": "sonarr/4.0.20.3014",
+      "executable": "Sonarr",
+      "arguments": [
+        "--data={dataDir}",
+        "--nobrowser"
+      ],
+      "environment": {
+        "DOTNET_CLI_TELEMETRY_OPTOUT": "1"
+      },
+      "defaultPort": 8989,
+      "health": {
+        "kind": "http",
+        "path": "/ping",
+        "expectedStatus": 200,
+        "timeoutSeconds": 120,
+        "intervalSeconds": 2
+      },
+      "webPath": "/",
+      "dependsOn": [],
+      "license": "GPL-3.0-or-later",
+      "required": true,
+      "artifacts": [
+        {
+          "url": "https://github.com/Sonarr/Sonarr/releases/download/v4.0.20.3014/Sonarr.main.4.0.20.3014.osx-arm64.tar.gz",
+          "sha256": "68116c7e4dc2acaa57878d2dae3db8eede42479fa0796af276bab0738b310eea",
+          "kind": "archive"
+        }
+      ],
+      "runtime": "dotnet"
+    },
+    {
+      "id": "radarr",
+      "displayName": "Radarr",
+      "version": "7.0.3.10918",
+      "directory": "radarr/7.0.3.10918",
+      "executable": "Radarr",
+      "arguments": [
+        "--data={dataDir}",
+        "--nobrowser"
+      ],
+      "environment": {
+        "DOTNET_CLI_TELEMETRY_OPTOUT": "1"
+      },
+      "defaultPort": 7878,
+      "health": {
+        "kind": "http",
+        "path": "/ping",
+        "expectedStatus": 200,
+        "timeoutSeconds": 120,
+        "intervalSeconds": 2
+      },
+      "webPath": "/",
+      "dependsOn": [],
+      "license": "GPL-3.0-or-later",
+      "required": true,
+      "artifacts": [
+        {
+          "url": "https://github.com/Radarr/Radarr/releases/download/v7.0.3.10918/Radarr.master.7.0.3.10918.osx-core-arm64.tar.gz",
+          "sha256": "e77f93c2e29a94703c727dca3c1dd98bb26c5f53ba5737d3f89100f96ea08fac",
+          "kind": "archive"
+        }
+      ],
+      "runtime": "dotnet"
+    },
+    {
+      "id": "transmission",
+      "displayName": "Transmission",
+      "version": "4.1.4",
+      "directory": "transmission/4.1.4",
+      "executable": "transmission-daemon",
+      "arguments": [
+        "--config-dir",
+        "{configDir}",
+        "--foreground"
+      ],
+      "environment": {},
+      "defaultPort": 9091,
+      "health": {
+        "kind": "http",
+        "path": "/transmission/web/",
+        "expectedStatus": 200,
+        "timeoutSeconds": 120,
+        "intervalSeconds": 2
+      },
+      "webPath": "/transmission/web/",
+      "dependsOn": [],
+      "license": "GPL-2.0-or-later",
+      "required": true,
+      "artifacts": [
+        {
+          "url": "https://github.com/transmission/transmission/releases/download/4.1.4/transmission-4.1.4.tar.xz",
+          "sha256": "86e7aa020cdf64826447034bc85f4d3b7c848d8c0891d9dc9b9fddfb2c805d22",
+          "kind": "archive"
+        },
+        {
+          "url": "https://github.com/openssl/openssl/releases/download/openssl-3.5.9/openssl-3.5.9.tar.gz",
+          "sha256": "603f5602e2eef00d77fbd429d34dcd5822bb301757a1bc9cdb24c670f1eb859a",
+          "kind": "archive"
+        },
+        {
+          "url": "https://github.com/libevent/libevent/releases/download/release-2.1.12-stable/libevent-2.1.12-stable.tar.gz",
+          "sha256": "92e6de1be9ec176428fd2367677e61ceffc2ee1cb119035037a27d346b0403bb",
+          "kind": "archive"
+        },
+        {
+          "url": "https://curl.se/download/curl-8.23.0.tar.xz",
+          "sha256": "8dadd7d2536a314f982ad05a651b713f426bf7d02cc2c76cffb9796f2218e6c5",
+          "kind": "archive"
+        },
+        {
+          "url": "https://github.com/transmission/transmission/releases/download/4.1.4/Transmission-4.1.4.dmg",
+          "sha256": "495c5d21d515c8deb859b0db6692fd5606644a1613c2cac87c1d3e7672755a59",
+          "kind": "archive"
+        }
+      ]
+    },
+    {
+      "id": "prowlarr",
+      "displayName": "Prowlarr",
+      "version": "3.1.0.5799",
+      "directory": "prowlarr/3.1.0.5799",
+      "executable": "Prowlarr",
+      "arguments": [
+        "--data={dataDir}",
+        "--nobrowser"
+      ],
+      "environment": {
+        "DOTNET_CLI_TELEMETRY_OPTOUT": "1"
+      },
+      "defaultPort": 9696,
+      "health": {
+        "kind": "http",
+        "path": "/ping",
+        "expectedStatus": 200,
+        "timeoutSeconds": 120,
+        "intervalSeconds": 2
+      },
+      "webPath": "/",
+      "dependsOn": [
+        "sonarr",
+        "radarr"
+      ],
+      "license": "GPL-3.0-or-later",
+      "required": true,
+      "artifacts": [
+        {
+          "url": "https://github.com/Prowlarr/Prowlarr/releases/download/v3.1.0.5799/Prowlarr.master.3.1.0.5799.osx-core-arm64.tar.gz",
+          "sha256": "f1eadaafe636fc04a8d95ecb1efc2a26ecef06e39efd87862f3f1d99b8c353b3",
+          "kind": "archive"
+        }
+      ],
+      "runtime": "dotnet"
+    },
+    {
+      "id": "bazarr",
+      "displayName": "Bazarr",
+      "version": "1.6.2",
+      "directory": "bazarr/1.6.2",
+      "executable": "bazarr",
+      "arguments": [
+        "--config",
+        "{dataDir}",
+        "--port",
+        "{port}",
+        "--no-update"
+      ],
+      "environment": {
+        "NO_CLI": "false"
+      },
+      "defaultPort": 6767,
+      "health": {
+        "kind": "http",
+        "path": "/",
+        "expectedStatus": 200,
+        "timeoutSeconds": 180,
+        "intervalSeconds": 2
+      },
+      "webPath": "/",
+      "dependsOn": [
+        "sonarr",
+        "radarr"
+      ],
+      "license": "GPL-3.0-only",
+      "required": true,
+      "artifacts": [
+        {
+          "url": "https://github.com/jellyfin/jellyfin-ffmpeg/releases/download/v8.1.3-2/jellyfin-ffmpeg_8.1.3-2_portable_macarm64-gpl.tar.xz",
+          "sha256": "d898cc819e7c4e9219d6410ddbdaada0838f14bec6ff89e283639915394cb43f",
+          "kind": "archive"
+        },
+        {
+          "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.12.16+20261124-aarch64-apple-darwin-install_only.tar.gz",
+          "sha256": "431b99a9c2cdd37ad9b06e425be0e520d2dbce0552abe454257abef592fe3634",
+          "kind": "runtime"
+        },
+        {
+          "url": "https://github.com/morpheus65535/bazarr/releases/download/v1.6.2/bazarr.zip",
+          "sha256": "82d1c61ea8508b28503d820bd5924360cc503467e7de51fa29205cac34c2627b",
+          "kind": "archive"
+        }
+      ],
+      "runtime": "python"
+    },
+    {
+      "id": "seerr",
+      "displayName": "Seerr",
+      "version": "3.5.2",
+      "directory": "seerr/3.5.2",
+      "executable": "seerr",
+      "arguments": [],
+      "environment": {
+        "PORT": "{port}",
+        "CONFIG_DIRECTORY": "{dataDir}",
+        "NEXT_TELEMETRY_DISABLED": "1"
+      },
+      "defaultPort": 5055,
+      "health": {
+        "kind": "http",
+        "path": "/api/v1/status",
+        "expectedStatus": 200,
+        "timeoutSeconds": 120,
+        "intervalSeconds": 2
+      },
+      "webPath": "/",
+      "dependsOn": [
+        "jellyfin",
+        "sonarr",
+        "radarr",
+        "prowlarr"
+      ],
+      "license": "MIT",
+      "required": true,
+      "artifacts": [
+        {
+          "url": "https://nodejs.org/dist/v22.23.5/node-v22.23.5-darwin-arm64.tar.gz",
+          "sha256": "e7131995759b61a0170b646010d2ad35a5d37b4cb0d471f3e8317eac6f742f3d",
+          "kind": "runtime"
+        },
+        {
+          "url": "https://github.com/seerr-team/seerr/archive/refs/tags/v3.5.2.tar.gz",
+          "sha256": "d4340a2eb2c11e30dc7fbb600eb576e5694226580a3405e2879b768a3b53bb12",
+          "kind": "archive"
+        }
+      ],
+      "runtime": "node"
+    },
+    {
+      "id": "solver",
+      "displayName": "Cloudflare Solver",
+      "version": "3.1.1",
+      "directory": "solver/3.1.1",
+      "executable": "solver",
+      "arguments": [],
+      "environment": {
+        "HOST": "127.0.0.1",
+        "PORT": "{port}"
+      },
+      "defaultPort": 8191,
+      "health": {
+        "kind": "http",
+        "path": "/docs",
+        "expectedStatus": 200,
+        "timeoutSeconds": 90,
+        "intervalSeconds": 2
+      },
+      "dependsOn": [],
+      "license": "MIT",
+      "required": true,
+      "artifacts": [
+        {
+          "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.14.10+20261124-aarch64-apple-darwin-install_only.tar.gz",
+          "sha256": "4fc4f7f83df874d623ae6aa700d6024a10bc7c401ef35df8b1117778616ec420",
+          "kind": "runtime"
+        },
+        {
+          "url": "https://github.com/ThePhaseless/Byparr/archive/refs/tags/v3.1.1.tar.gz",
+          "sha256": "58d00daa1ab0bf913715ea02a2ea78ef7f85d8d65cb90a87bff5ecdb8eacbddd",
+          "kind": "archive"
+        }
+      ],
+      "runtime": "python"
+    }
+  ]
+}

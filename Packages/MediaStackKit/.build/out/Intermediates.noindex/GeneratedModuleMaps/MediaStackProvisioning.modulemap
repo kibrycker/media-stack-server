@@ -1,0 +1,4 @@
+module MediaStackProvisioning {
+header "MediaStackProvisioning-Swift.h"
+export *
+}

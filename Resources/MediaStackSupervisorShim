@@ -1,0 +1,62 @@
+#!/bin/sh
+#
+# MediaStackSupervisorShim
+#
+# Runs one MediaStack component and guards it against surviving the app.
+#
+# Usage:
+#   MediaStackSupervisorShim <watchdog-fd> <program> [args...]
+#
+# The app spawns this helper as the leader of a new process group, passes the
+# read end of a pipe as <watchdog-fd>, and keeps the write end open for as
+# long as the app lives. The component runs in the same process group.
+#
+# When the app exits for any reason — including SIGKILL — the kernel closes
+# the write end, the watchdog sees EOF and terminates the whole group:
+# SIGTERM first, then SIGKILL after a short grace period. A normal supervised
+# stop reaches the component directly because it is in the same group.
+#
+# The helper is a plain POSIX shell script on purpose: it has no native code
+# to sign, cannot itself crash, and /bin/sh is always present on macOS.
+
+set -u
+
+if [ "$#" -lt 2 ]; then
+    echo "usage: MediaStackSupervisorShim <watchdog-fd> <program> [args...]" >&2
+    exit 64
+fi
+
+watchdog_fd=$1
+shift
+program=$1
+shift
+
+child=0
+forward() {
+    if [ "$child" -ne 0 ]; then
+        kill -TERM "$child" 2>/dev/null || true
+    fi
+}
+trap forward TERM INT HUP
+
+"$program" "$@" &
+child=$!
+pgid=$$
+
+# The watchdog must survive the group-wide SIGTERM so it can escalate to
+# SIGKILL if the component ignores the graceful signal.
+(
+    trap '' TERM INT HUP
+    # Blocks until the app closes the write end (EOF).
+    while read -r _ <&"$watchdog_fd"; do :; done
+    kill -TERM "-$pgid" 2>/dev/null || true
+    sleep 5
+    kill -KILL "-$pgid" 2>/dev/null || true
+) &
+watcher=$!
+
+wait "$child"
+status=$?
+
+kill "$watcher" 2>/dev/null || true
+exit "$status"

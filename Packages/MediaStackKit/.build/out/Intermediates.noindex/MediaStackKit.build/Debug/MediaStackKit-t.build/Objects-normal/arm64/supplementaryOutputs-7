@@ -1,0 +1,23 @@
+{
+  "/Users/maksimmartyskin/projects/xcode/MediaStackServer/Packages/MediaStackKit/Sources/MediaStackKit/Provisioning/SeerrClient.swift" : {
+    "const-values" : "/Users/maksimmartyskin/projects/xcode/MediaStackServer/Packages/MediaStackKit/.build/out/Intermediates.noindex/MediaStackKit.build/Debug/MediaStackKit-t.build/Objects-normal/arm64/SeerrClient.swiftconstvalues",
+    "dependencies" : "/Users/maksimmartyskin/projects/xcode/MediaStackServer/Packages/MediaStackKit/.build/out/Intermediates.noindex/MediaStackKit.build/Debug/MediaStackKit-t.build/Objects-normal/arm64/SeerrClient.d",
+    "diagnostics" : "/Users/maksimmartyskin/projects/xcode/MediaStackServer/Packages/MediaStackKit/.build/out/Intermediates.noindex/MediaStackKit.build/Debug/MediaStackKit-t.build/Objects-normal/arm64/SeerrClient.dia",
+    "object" : "/Users/maksimmartyskin/projects/xcode/MediaStackServer/Packages/MediaStackKit/.build/out/Intermediates.noindex/MediaStackKit.build/Debug/MediaStackKit-t.build/Objects-normal/arm64/SeerrClient.o",
+    "swift-dependencies" : "/Users/maksimmartyskin/projects/xcode/MediaStackServer/Packages/MediaStackKit/.build/out/Intermediates.noindex/MediaStackKit.build/Debug/MediaStackKit-t.build/Objects-normal/arm64/SeerrClient.swiftdeps"
+  },
+  "/Users/maksimmartyskin/projects/xcode/MediaStackServer/Packages/MediaStackKit/Sources/MediaStackKit/Provisioning/ServarrClient.swift" : {
+    "const-values" : "/Users/maksimmartyskin/projects/xcode/MediaStackServer/Packages/MediaStackKit/.build/out/Intermediates.noindex/MediaStackKit.build/Debug/MediaStackKit-t.build/Objects-normal/arm64/ServarrClient.swiftconstvalues",
+    "dependencies" : "/Users/maksimmartyskin/projects/xcode/MediaStackServer/Packages/MediaStackKit/.build/out/Intermediates.noindex/MediaStackKit.build/Debug/MediaStackKit-t.build/Objects-normal/arm64/ServarrClient.d",
+    "diagnostics" : "/Users/maksimmartyskin/projects/xcode/MediaStackServer/Packages/MediaStackKit/.build/out/Intermediates.noindex/MediaStackKit.build/Debug/MediaStackKit-t.build/Objects-normal/arm64/ServarrClient.dia",
+    "object" : "/Users/maksimmartyskin/projects/xcode/MediaStackServer/Packages/MediaStackKit/.build/out/Intermediates.noindex/MediaStackKit.build/Debug/MediaStackKit-t.build/Objects-normal/arm64/ServarrClient.o",
+    "swift-dependencies" : "/Users/maksimmartyskin/projects/xcode/MediaStackServer/Packages/MediaStackKit/.build/out/Intermediates.noindex/MediaStackKit.build/Debug/MediaStackKit-t.build/Objects-normal/arm64/ServarrClient.swiftdeps"
+  },
+  "/Users/maksimmartyskin/projects/xcode/MediaStackServer/Packages/MediaStackKit/Sources/MediaStackKit/Provisioning/TransmissionClient.swift" : {
+    "const-values" : "/Users/maksimmartyskin/projects/xcode/MediaStackServer/Packages/MediaStackKit/.build/out/Intermediates.noindex/MediaStackKit.build/Debug/MediaStackKit-t.build/Objects-normal/arm64/TransmissionClient.swiftconstvalues",
+    "dependencies" : "/Users/maksimmartyskin/projects/xcode/MediaStackServer/Packages/MediaStackKit/.build/out/Intermediates.noindex/MediaStackKit.build/Debug/MediaStackKit-t.build/Objects-normal/arm64/TransmissionClient.d",
+    "diagnostics" : "/Users/maksimmartyskin/projects/xcode/MediaStackServer/Packages/MediaStackKit/.build/out/Intermediates.noindex/MediaStackKit.build/Debug/MediaStackKit-t.build/Objects-normal/arm64/TransmissionClient.dia",
+    "object" : "/Users/maksimmartyskin/projects/xcode/MediaStackServer/Packages/MediaStackKit/.build/out/Intermediates.noindex/MediaStackKit.build/Debug/MediaStackKit-t.build/Objects-normal/arm64/TransmissionClient.o",
+    "swift-dependencies" : "/Users/maksimmartyskin/projects/xcode/MediaStackServer/Packages/MediaStackKit/.build/out/Intermediates.noindex/MediaStackKit.build/Debug/MediaStackKit-t.build/Objects-normal/arm64/TransmissionClient.swiftdeps"
+  }
+}

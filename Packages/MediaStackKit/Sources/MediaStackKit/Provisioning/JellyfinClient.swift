@@ -1,0 +1,213 @@
+import Foundation
+
+/// Small client for the Jellyfin server API used by first-run provisioning.
+///
+/// The wizard is deliberately driven through the official startup endpoints so
+/// the server ends in exactly the state a user would produce with the web
+/// wizard, only without showing it.
+struct JellyfinClient: Sendable {
+    let client: HTTPClient
+    let deviceID: String
+
+    init(port: Int, deviceID: String = "mediastack-macos") {
+        self.client = HTTPClient(
+            baseURL: URL(string: "http://127.0.0.1:\(port)")!,
+            timeout: 60
+        )
+        self.deviceID = deviceID
+    }
+
+    private var clientHeader: String {
+        #"MediaBrowser Client="MediaStack", Device="macOS", DeviceId="\#(deviceID)", Version="1.0""#
+    }
+
+    private func authHeader(token: String) -> String {
+        #"MediaBrowser Client="MediaStack", Device="macOS", DeviceId="\#(deviceID)", Version="1.0", Token="\#(token)""#
+    }
+
+    func publicInfo() async throws -> JSONValue {
+        try await client.getJSON("/System/Info/Public")
+    }
+
+    /// Waits until the API stops returning `503 Service Unavailable`, which is
+    /// how Jellyfin reports that startup (database migrations, plugins) is
+    /// still in progress. The web pages may already answer 200 at that point,
+    /// so readiness of the process alone is not enough.
+    func waitUntilAPIReady(timeout: TimeInterval = 180) async throws {
+        let deadline = Date().addingTimeInterval(timeout)
+        var lastError: Error?
+        while Date() < deadline {
+            do {
+                let result = try await client.request("GET", path: "/Startup/Configuration")
+                if result.status != 503 {
+                    return
+                }
+                lastError = HTTPError.status(code: result.status, body: result.text())
+            } catch {
+                lastError = error
+            }
+            try await Task.sleep(for: .milliseconds(500))
+        }
+        throw lastError ?? HTTPError.transport("Jellyfin API не стал доступен за \(Int(timeout)) с")
+    }
+
+    /// Completes the wizard only when it has not been completed before.
+    @discardableResult
+    func ensureWizard(
+        adminName: String,
+        password: String,
+        serverName: String = "Медиа-сервер"
+    ) async throws -> Bool {
+        let info = try await publicInfo()
+        if info["startupWizardCompleted"]?.boolValue == true {
+            return false
+        }
+
+        try await waitUntilAPIReady()
+        _ = try await client.postJSON(
+            "/Startup/Configuration",
+            [
+                "ServerName": .string(serverName),
+                "UICulture": .string("ru-RU"),
+                "MetadataCountryCode": .string("RU"),
+                "PreferredMetadataLanguage": .string("ru"),
+            ]
+        )
+        _ = try await client.postJSON(
+            "/Startup/User",
+            ["Name": .string(adminName), "Password": .string(password)]
+        )
+        _ = try await client.postJSON(
+            "/Startup/RemoteAccess",
+            ["EnableRemoteAccess": .bool(false), "EnableAutomaticPortMapping": .bool(false)]
+        )
+        let completion = try await client.request("POST", path: "/Startup/Complete")
+        guard completion.isSuccess else {
+            throw HTTPError.status(code: completion.status, body: completion.text())
+        }
+        return true
+    }
+
+    func authenticate(username: String, password: String) async throws -> String {
+        let result = try await client.request(
+            "POST",
+            path: "/Users/AuthenticateByName",
+            headers: [
+                "Content-Type": "application/json",
+                "Authorization": clientHeader,
+            ],
+            body: try JSONEncoder().encode(
+                JSONValue.object([
+                    "Username": .string(username),
+                    "Pw": .string(password),
+                ])
+            )
+        )
+        guard result.isSuccess else {
+            throw HTTPError.status(code: result.status, body: result.text())
+        }
+        let json = try result.json()
+        guard let token = json["AccessToken"]?.stringValue, !token.isEmpty else {
+            throw HTTPError.decoding("Jellyfin не вернул AccessToken")
+        }
+        return token
+    }
+
+    /// Returns the first key owned by this app, creating it when absent.
+    func findOrCreateAPIKey(appName: String, userToken: String) async throws -> String {
+        let existing = try await client.request(
+            "GET",
+            path: "/Auth/Keys",
+            headers: ["Authorization": authHeader(token: userToken)]
+        )
+        guard existing.isSuccess else {
+            throw HTTPError.status(code: existing.status, body: existing.text())
+        }
+        let json = try existing.json()
+        let items = json["Items"]?.arrayValue ?? []
+        if let key = items.first(where: { $0["AppName"]?.stringValue == appName })?["AccessToken"]?.stringValue,
+           !key.isEmpty {
+            return key
+        }
+        var created = try await client.request(
+            "POST",
+            path: "/Auth/Keys",
+            query: [URLQueryItem(name: "app", value: appName)],
+            headers: ["Authorization": authHeader(token: userToken)]
+        )
+        if !created.isSuccess {
+            throw HTTPError.status(code: created.status, body: created.text())
+        }
+        created = try await client.request(
+            "GET",
+            path: "/Auth/Keys",
+            headers: ["Authorization": authHeader(token: userToken)]
+        )
+        let refreshed = try created.json()
+        guard let key = (refreshed["Items"]?.arrayValue ?? [])
+            .first(where: { $0["AppName"]?.stringValue == appName })?["AccessToken"]?.stringValue,
+            !key.isEmpty else {
+            throw HTTPError.decoding("Созданный ключ Jellyfin не найден")
+        }
+        return key
+    }
+
+    func libraries(apiKey: String) async throws -> [JSONValue] {
+        let result = try await client.request(
+            "GET",
+            path: "/Library/VirtualFolders",
+            headers: ["Authorization": authHeader(token: apiKey)]
+        )
+        guard result.isSuccess else {
+            throw HTTPError.status(code: result.status, body: result.text())
+        }
+        return try result.json().arrayValue ?? []
+    }
+
+    /// Adds a library unless its name already exists. Repeating the call with
+    /// the same name is a no-op on the server side as well.
+    @discardableResult
+    func ensureLibrary(
+        name: String,
+        collectionType: String?,
+        paths: [String],
+        apiKey: String
+    ) async throws -> Bool {
+        let existing = try await libraries(apiKey: apiKey)
+        if existing.contains(where: { $0["Name"]?.stringValue == name }) {
+            return false
+        }
+        var query = [
+            URLQueryItem(name: "name", value: name),
+            URLQueryItem(name: "refreshLibrary", value: "true"),
+        ]
+        if let collectionType {
+            query.append(URLQueryItem(name: "collectionType", value: collectionType))
+        }
+        for path in paths {
+            query.append(URLQueryItem(name: "paths", value: path))
+        }
+        let result = try await client.request(
+            "POST",
+            path: "/Library/VirtualFolders",
+            query: query,
+            headers: ["Authorization": authHeader(token: apiKey)]
+        )
+        guard result.isSuccess else {
+            throw HTTPError.status(code: result.status, body: result.text())
+        }
+        return true
+    }
+
+    func systemConfiguration(apiKey: String) async throws -> JSONValue {
+        let result = try await client.request(
+            "GET",
+            path: "/System/Configuration",
+            headers: ["Authorization": authHeader(token: apiKey)]
+        )
+        guard result.isSuccess else {
+            throw HTTPError.status(code: result.status, body: result.text())
+        }
+        return try result.json()
+    }
+}

@@ -1,0 +1,30 @@
+{
+  "/Users/maksimmartyskin/projects/xcode/MediaStackServer/Packages/MediaStackKit/Sources/MediaStackKit/Catalog/ComponentCatalog.swift" : {
+    "const-values" : "/Users/maksimmartyskin/projects/xcode/MediaStackServer/Packages/MediaStackKit/.build/out/Intermediates.noindex/MediaStackKit.build/Debug/MediaStackKit-t.build/Objects-normal/arm64/ComponentCatalog.swiftconstvalues",
+    "dependencies" : "/Users/maksimmartyskin/projects/xcode/MediaStackServer/Packages/MediaStackKit/.build/out/Intermediates.noindex/MediaStackKit.build/Debug/MediaStackKit-t.build/Objects-normal/arm64/ComponentCatalog.d",
+    "diagnostics" : "/Users/maksimmartyskin/projects/xcode/MediaStackServer/Packages/MediaStackKit/.build/out/Intermediates.noindex/MediaStackKit.build/Debug/MediaStackKit-t.build/Objects-normal/arm64/ComponentCatalog.dia",
+    "object" : "/Users/maksimmartyskin/projects/xcode/MediaStackServer/Packages/MediaStackKit/.build/out/Intermediates.noindex/MediaStackKit.build/Debug/MediaStackKit-t.build/Objects-normal/arm64/ComponentCatalog.o",
+    "swift-dependencies" : "/Users/maksimmartyskin/projects/xcode/MediaStackServer/Packages/MediaStackKit/.build/out/Intermediates.noindex/MediaStackKit.build/Debug/MediaStackKit-t.build/Objects-normal/arm64/ComponentCatalog.swiftdeps"
+  },
+  "/Users/maksimmartyskin/projects/xcode/MediaStackServer/Packages/MediaStackKit/Sources/MediaStackKit/Catalog/ComponentManifest.swift" : {
+    "const-values" : "/Users/maksimmartyskin/projects/xcode/MediaStackServer/Packages/MediaStackKit/.build/out/Intermediates.noindex/MediaStackKit.build/Debug/MediaStackKit-t.build/Objects-normal/arm64/ComponentManifest.swiftconstvalues",
+    "dependencies" : "/Users/maksimmartyskin/projects/xcode/MediaStackServer/Packages/MediaStackKit/.build/out/Intermediates.noindex/MediaStackKit.build/Debug/MediaStackKit-t.build/Objects-normal/arm64/ComponentManifest.d",
+    "diagnostics" : "/Users/maksimmartyskin/projects/xcode/MediaStackServer/Packages/MediaStackKit/.build/out/Intermediates.noindex/MediaStackKit.build/Debug/MediaStackKit-t.build/Objects-normal/arm64/ComponentManifest.dia",
+    "object" : "/Users/maksimmartyskin/projects/xcode/MediaStackServer/Packages/MediaStackKit/.build/out/Intermediates.noindex/MediaStackKit.build/Debug/MediaStackKit-t.build/Objects-normal/arm64/ComponentManifest.o",
+    "swift-dependencies" : "/Users/maksimmartyskin/projects/xcode/MediaStackServer/Packages/MediaStackKit/.build/out/Intermediates.noindex/MediaStackKit.build/Debug/MediaStackKit-t.build/Objects-normal/arm64/ComponentManifest.swiftdeps"
+  },
+  "/Users/maksimmartyskin/projects/xcode/MediaStackServer/Packages/MediaStackKit/Sources/MediaStackKit/Core/ComponentID.swift" : {
+    "const-values" : "/Users/maksimmartyskin/projects/xcode/MediaStackServer/Packages/MediaStackKit/.build/out/Intermediates.noindex/MediaStackKit.build/Debug/MediaStackKit-t.build/Objects-normal/arm64/ComponentID.swiftconstvalues",
+    "dependencies" : "/Users/maksimmartyskin/projects/xcode/MediaStackServer/Packages/MediaStackKit/.build/out/Intermediates.noindex/MediaStackKit.build/Debug/MediaStackKit-t.build/Objects-normal/arm64/ComponentID.d",
+    "diagnostics" : "/Users/maksimmartyskin/projects/xcode/MediaStackServer/Packages/MediaStackKit/.build/out/Intermediates.noindex/MediaStackKit.build/Debug/MediaStackKit-t.build/Objects-normal/arm64/ComponentID.dia",
+    "object" : "/Users/maksimmartyskin/projects/xcode/MediaStackServer/Packages/MediaStackKit/.build/out/Intermediates.noindex/MediaStackKit.build/Debug/MediaStackKit-t.build/Objects-normal/arm64/ComponentID.o",
+    "swift-dependencies" : "/Users/maksimmartyskin/projects/xcode/MediaStackServer/Packages/MediaStackKit/.build/out/Intermediates.noindex/MediaStackKit.build/Debug/MediaStackKit-t.build/Objects-normal/arm64/ComponentID.swiftdeps"
+  },
+  "/Users/maksimmartyskin/projects/xcode/MediaStackServer/Packages/MediaStackKit/Sources/MediaStackKit/Core/ComponentState.swift" : {
+    "const-values" : "/Users/maksimmartyskin/projects/xcode/MediaStackServer/Packages/MediaStackKit/.build/out/Intermediates.noindex/MediaStackKit.build/Debug/MediaStackKit-t.build/Objects-normal/arm64/ComponentState.swiftconstvalues",
+    "dependencies" : "/Users/maksimmartyskin/projects/xcode/MediaStackServer/Packages/MediaStackKit/.build/out/Intermediates.noindex/MediaStackKit.build/Debug/MediaStackKit-t.build/Objects-normal/arm64/ComponentState.d",
+    "diagnostics" : "/Users/maksimmartyskin/projects/xcode/MediaStackServer/Packages/MediaStackKit/.build/out/Intermediates.noindex/MediaStackKit.build/Debug/MediaStackKit-t.build/Objects-normal/arm64/ComponentState.dia",
+    "object" : "/Users/maksimmartyskin/projects/xcode/MediaStackServer/Packages/MediaStackKit/.build/out/Intermediates.noindex/MediaStackKit.build/Debug/MediaStackKit-t.build/Objects-normal/arm64/ComponentState.o",
+    "swift-dependencies" : "/Users/maksimmartyskin/projects/xcode/MediaStackServer/Packages/MediaStackKit/.build/out/Intermediates.noindex/MediaStackKit.build/Debug/MediaStackKit-t.build/Objects-normal/arm64/ComponentState.swiftdeps"
+  }
+}

@@ -1,0 +1,4 @@
+module MediaStackCatalog {
+header "MediaStackCatalog-Swift.h"
+export *
+}

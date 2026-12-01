@@ -1,0 +1,4 @@
+module MediaStackSupervisor {
+header "MediaStackSupervisor-Swift.h"
+export *
+}

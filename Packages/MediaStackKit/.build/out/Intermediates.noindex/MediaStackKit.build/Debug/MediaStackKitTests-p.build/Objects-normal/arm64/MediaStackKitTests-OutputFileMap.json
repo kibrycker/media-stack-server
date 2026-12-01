@@ -1,0 +1,99 @@
+{
+  "" : {
+    "diagnostics" : "/Users/maksimmartyskin/projects/xcode/MediaStackServer/Packages/MediaStackKit/.build/out/Intermediates.noindex/MediaStackKit.build/Debug/MediaStackKitTests-p.build/Objects-normal/arm64/MediaStackKitTests-primary.dia",
+    "emit-module-dependencies" : "/Users/maksimmartyskin/projects/xcode/MediaStackServer/Packages/MediaStackKit/.build/out/Intermediates.noindex/MediaStackKit.build/Debug/MediaStackKitTests-p.build/Objects-normal/arm64/MediaStackKitTests-primary-emit-module.d",
+    "emit-module-diagnostics" : "/Users/maksimmartyskin/projects/xcode/MediaStackServer/Packages/MediaStackKit/.build/out/Intermediates.noindex/MediaStackKit.build/Debug/MediaStackKitTests-p.build/Objects-normal/arm64/MediaStackKitTests-primary-emit-module.dia",
+    "pch" : "/Users/maksimmartyskin/projects/xcode/MediaStackServer/Packages/MediaStackKit/.build/out/Intermediates.noindex/MediaStackKit.build/Debug/MediaStackKitTests-p.build/Objects-normal/arm64/MediaStackKitTests-primary-Bridging-header.pch",
+    "swift-dependencies" : "/Users/maksimmartyskin/projects/xcode/MediaStackServer/Packages/MediaStackKit/.build/out/Intermediates.noindex/MediaStackKit.build/Debug/MediaStackKitTests-p.build/Objects-normal/arm64/MediaStackKitTests-primary.swiftdeps"
+  },
+  "/Users/maksimmartyskin/projects/xcode/MediaStackServer/Packages/MediaStackKit/.build/out/Intermediates.noindex/MediaStackKit.build/Debug/MediaStackKitTests-p.build/DerivedSources/test_entry_point.swift" : {
+    "const-values" : "/Users/maksimmartyskin/projects/xcode/MediaStackServer/Packages/MediaStackKit/.build/out/Intermediates.noindex/MediaStackKit.build/Debug/MediaStackKitTests-p.build/Objects-normal/arm64/test_entry_point.swiftconstvalues",
+    "dependencies" : "/Users/maksimmartyskin/projects/xcode/MediaStackServer/Packages/MediaStackKit/.build/out/Intermediates.noindex/MediaStackKit.build/Debug/MediaStackKitTests-p.build/Objects-normal/arm64/test_entry_point.d",
+    "diagnostics" : "/Users/maksimmartyskin/projects/xcode/MediaStackServer/Packages/MediaStackKit/.build/out/Intermediates.noindex/MediaStackKit.build/Debug/MediaStackKitTests-p.build/Objects-normal/arm64/test_entry_point.dia",
+    "index-unit-output-path" : "/MediaStackKit.build/Debug/MediaStackKitTests-p.build/Objects-normal/arm64/test_entry_point.o",
+    "llvm-bc" : "/Users/maksimmartyskin/projects/xcode/MediaStackServer/Packages/MediaStackKit/.build/out/Intermediates.noindex/MediaStackKit.build/Debug/MediaStackKitTests-p.build/Objects-normal/arm64/test_entry_point.bc",
+    "object" : "/Users/maksimmartyskin/projects/xcode/MediaStackServer/Packages/MediaStackKit/.build/out/Intermediates.noindex/MediaStackKit.build/Debug/MediaStackKitTests-p.build/Objects-normal/arm64/test_entry_point.o",
+    "swift-dependencies" : "/Users/maksimmartyskin/projects/xcode/MediaStackServer/Packages/MediaStackKit/.build/out/Intermediates.noindex/MediaStackKit.build/Debug/MediaStackKitTests-p.build/Objects-normal/arm64/test_entry_point.swiftdeps",
+    "swiftmodule" : "/Users/maksimmartyskin/projects/xcode/MediaStackServer/Packages/MediaStackKit/.build/out/Intermediates.noindex/MediaStackKit.build/Debug/MediaStackKitTests-p.build/Objects-normal/arm64/test_entry_point~partial.swiftmodule"
+  },
+  "/Users/maksimmartyskin/projects/xcode/MediaStackServer/Packages/MediaStackKit/Tests/MediaStackKitTests/CatalogResourceTests.swift" : {
+    "const-values" : "/Users/maksimmartyskin/projects/xcode/MediaStackServer/Packages/MediaStackKit/.build/out/Intermediates.noindex/MediaStackKit.build/Debug/MediaStackKitTests-p.build/Objects-normal/arm64/CatalogResourceTests.swiftconstvalues",
+    "dependencies" : "/Users/maksimmartyskin/projects/xcode/MediaStackServer/Packages/MediaStackKit/.build/out/Intermediates.noindex/MediaStackKit.build/Debug/MediaStackKitTests-p.build/Objects-normal/arm64/CatalogResourceTests.d",
+    "diagnostics" : "/Users/maksimmartyskin/projects/xcode/MediaStackServer/Packages/MediaStackKit/.build/out/Intermediates.noindex/MediaStackKit.build/Debug/MediaStackKitTests-p.build/Objects-normal/arm64/CatalogResourceTests.dia",
+    "index-unit-output-path" : "/MediaStackKit.build/Debug/MediaStackKitTests-p.build/Objects-normal/arm64/CatalogResourceTests.o",
+    "llvm-bc" : "/Users/maksimmartyskin/projects/xcode/MediaStackServer/Packages/MediaStackKit/.build/out/Intermediates.noindex/MediaStackKit.build/Debug/MediaStackKitTests-p.build/Objects-normal/arm64/CatalogResourceTests.bc",
+    "object" : "/Users/maksimmartyskin/projects/xcode/MediaStackServer/Packages/MediaStackKit/.build/out/Intermediates.noindex/MediaStackKit.build/Debug/MediaStackKitTests-p.build/Objects-normal/arm64/CatalogResourceTests.o",
+    "swift-dependencies" : "/Users/maksimmartyskin/projects/xcode/MediaStackServer/Packages/MediaStackKit/.build/out/Intermediates.noindex/MediaStackKit.build/Debug/MediaStackKitTests-p.build/Objects-normal/arm64/CatalogResourceTests.swiftdeps",
+    "swiftmodule" : "/Users/maksimmartyskin/projects/xcode/MediaStackServer/Packages/MediaStackKit/.build/out/Intermediates.noindex/MediaStackKit.build/Debug/MediaStackKitTests-p.build/Objects-normal/arm64/CatalogResourceTests~partial.swiftmodule"
+  },
+  "/Users/maksimmartyskin/projects/xcode/MediaStackServer/Packages/MediaStackKit/Tests/MediaStackKitTests/CatalogTests.swift" : {
+    "const-values" : "/Users/maksimmartyskin/projects/xcode/MediaStackServer/Packages/MediaStackKit/.build/out/Intermediates.noindex/MediaStackKit.build/Debug/MediaStackKitTests-p.build/Objects-normal/arm64/CatalogTests.swiftconstvalues",
+    "dependencies" : "/Users/maksimmartyskin/projects/xcode/MediaStackServer/Packages/MediaStackKit/.build/out/Intermediates.noindex/MediaStackKit.build/Debug/MediaStackKitTests-p.build/Objects-normal/arm64/CatalogTests.d",
+    "diagnostics" : "/Users/maksimmartyskin/projects/xcode/MediaStackServer/Packages/MediaStackKit/.build/out/Intermediates.noindex/MediaStackKit.build/Debug/MediaStackKitTests-p.build/Objects-normal/arm64/CatalogTests.dia",
+    "index-unit-output-path" : "/MediaStackKit.build/Debug/MediaStackKitTests-p.build/Objects-normal/arm64/CatalogTests.o",
+    "llvm-bc" : "/Users/maksimmartyskin/projects/xcode/MediaStackServer/Packages/MediaStackKit/.build/out/Intermediates.noindex/MediaStackKit.build/Debug/MediaStackKitTests-p.build/Objects-normal/arm64/CatalogTests.bc",
+    "object" : "/Users/maksimmartyskin/projects/xcode/MediaStackServer/Packages/MediaStackKit/.build/out/Intermediates.noindex/MediaStackKit.build/Debug/MediaStackKitTests-p.build/Objects-normal/arm64/CatalogTests.o",
+    "swift-dependencies" : "/Users/maksimmartyskin/projects/xcode/MediaStackServer/Packages/MediaStackKit/.build/out/Intermediates.noindex/MediaStackKit.build/Debug/MediaStackKitTests-p.build/Objects-normal/arm64/CatalogTests.swiftdeps",
+    "swiftmodule" : "/Users/maksimmartyskin/projects/xcode/MediaStackServer/Packages/MediaStackKit/.build/out/Intermediates.noindex/MediaStackKit.build/Debug/MediaStackKitTests-p.build/Objects-normal/arm64/CatalogTests~partial.swiftmodule"
+  },
+  "/Users/maksimmartyskin/projects/xcode/MediaStackServer/Packages/MediaStackKit/Tests/MediaStackKitTests/DataLayoutTests.swift" : {
+    "const-values" : "/Users/maksimmartyskin/projects/xcode/MediaStackServer/Packages/MediaStackKit/.build/out/Intermediates.noindex/MediaStackKit.build/Debug/MediaStackKitTests-p.build/Objects-normal/arm64/DataLayoutTests.swiftconstvalues",
+    "dependencies" : "/Users/maksimmartyskin/projects/xcode/MediaStackServer/Packages/MediaStackKit/.build/out/Intermediates.noindex/MediaStackKit.build/Debug/MediaStackKitTests-p.build/Objects-normal/arm64/DataLayoutTests.d",
+    "diagnostics" : "/Users/maksimmartyskin/projects/xcode/MediaStackServer/Packages/MediaStackKit/.build/out/Intermediates.noindex/MediaStackKit.build/Debug/MediaStackKitTests-p.build/Objects-normal/arm64/DataLayoutTests.dia",
+    "index-unit-output-path" : "/MediaStackKit.build/Debug/MediaStackKitTests-p.build/Objects-normal/arm64/DataLayoutTests.o",
+    "llvm-bc" : "/Users/maksimmartyskin/projects/xcode/MediaStackServer/Packages/MediaStackKit/.build/out/Intermediates.noindex/MediaStackKit.build/Debug/MediaStackKitTests-p.build/Objects-normal/arm64/DataLayoutTests.bc",
+    "object" : "/Users/maksimmartyskin/projects/xcode/MediaStackServer/Packages/MediaStackKit/.build/out/Intermediates.noindex/MediaStackKit.build/Debug/MediaStackKitTests-p.build/Objects-normal/arm64/DataLayoutTests.o",
+    "swift-dependencies" : "/Users/maksimmartyskin/projects/xcode/MediaStackServer/Packages/MediaStackKit/.build/out/Intermediates.noindex/MediaStackKit.build/Debug/MediaStackKitTests-p.build/Objects-normal/arm64/DataLayoutTests.swiftdeps",
+    "swiftmodule" : "/Users/maksimmartyskin/projects/xcode/MediaStackServer/Packages/MediaStackKit/.build/out/Intermediates.noindex/MediaStackKit.build/Debug/MediaStackKitTests-p.build/Objects-normal/arm64/DataLayoutTests~partial.swiftmodule"
+  },
+  "/Users/maksimmartyskin/projects/xcode/MediaStackServer/Packages/MediaStackKit/Tests/MediaStackKitTests/DiagnosticsTests.swift" : {
+    "const-values" : "/Users/maksimmartyskin/projects/xcode/MediaStackServer/Packages/MediaStackKit/.build/out/Intermediates.noindex/MediaStackKit.build/Debug/MediaStackKitTests-p.build/Objects-normal/arm64/DiagnosticsTests.swiftconstvalues",
+    "dependencies" : "/Users/maksimmartyskin/projects/xcode/MediaStackServer/Packages/MediaStackKit/.build/out/Intermediates.noindex/MediaStackKit.build/Debug/MediaStackKitTests-p.build/Objects-normal/arm64/DiagnosticsTests.d",
+    "diagnostics" : "/Users/maksimmartyskin/projects/xcode/MediaStackServer/Packages/MediaStackKit/.build/out/Intermediates.noindex/MediaStackKit.build/Debug/MediaStackKitTests-p.build/Objects-normal/arm64/DiagnosticsTests.dia",
+    "index-unit-output-path" : "/MediaStackKit.build/Debug/MediaStackKitTests-p.build/Objects-normal/arm64/DiagnosticsTests.o",
+    "llvm-bc" : "/Users/maksimmartyskin/projects/xcode/MediaStackServer/Packages/MediaStackKit/.build/out/Intermediates.noindex/MediaStackKit.build/Debug/MediaStackKitTests-p.build/Objects-normal/arm64/DiagnosticsTests.bc",
+    "object" : "/Users/maksimmartyskin/projects/xcode/MediaStackServer/Packages/MediaStackKit/.build/out/Intermediates.noindex/MediaStackKit.build/Debug/MediaStackKitTests-p.build/Objects-normal/arm64/DiagnosticsTests.o",
+    "swift-dependencies" : "/Users/maksimmartyskin/projects/xcode/MediaStackServer/Packages/MediaStackKit/.build/out/Intermediates.noindex/MediaStackKit.build/Debug/MediaStackKitTests-p.build/Objects-normal/arm64/DiagnosticsTests.swiftdeps",
+    "swiftmodule" : "/Users/maksimmartyskin/projects/xcode/MediaStackServer/Packages/MediaStackKit/.build/out/Intermediates.noindex/MediaStackKit.build/Debug/MediaStackKitTests-p.build/Objects-normal/arm64/DiagnosticsTests~partial.swiftmodule"
+  },
+  "/Users/maksimmartyskin/projects/xcode/MediaStackServer/Packages/MediaStackKit/Tests/MediaStackKitTests/ProvisioningTests.swift" : {
+    "const-values" : "/Users/maksimmartyskin/projects/xcode/MediaStackServer/Packages/MediaStackKit/.build/out/Intermediates.noindex/MediaStackKit.build/Debug/MediaStackKitTests-p.build/Objects-normal/arm64/ProvisioningTests.swiftconstvalues",
+    "dependencies" : "/Users/maksimmartyskin/projects/xcode/MediaStackServer/Packages/MediaStackKit/.build/out/Intermediates.noindex/MediaStackKit.build/Debug/MediaStackKitTests-p.build/Objects-normal/arm64/ProvisioningTests.d",
+    "diagnostics" : "/Users/maksimmartyskin/projects/xcode/MediaStackServer/Packages/MediaStackKit/.build/out/Intermediates.noindex/MediaStackKit.build/Debug/MediaStackKitTests-p.build/Objects-normal/arm64/ProvisioningTests.dia",
+    "index-unit-output-path" : "/MediaStackKit.build/Debug/MediaStackKitTests-p.build/Objects-normal/arm64/ProvisioningTests.o",
+    "llvm-bc" : "/Users/maksimmartyskin/projects/xcode/MediaStackServer/Packages/MediaStackKit/.build/out/Intermediates.noindex/MediaStackKit.build/Debug/MediaStackKitTests-p.build/Objects-normal/arm64/ProvisioningTests.bc",
+    "object" : "/Users/maksimmartyskin/projects/xcode/MediaStackServer/Packages/MediaStackKit/.build/out/Intermediates.noindex/MediaStackKit.build/Debug/MediaStackKitTests-p.build/Objects-normal/arm64/ProvisioningTests.o",
+    "swift-dependencies" : "/Users/maksimmartyskin/projects/xcode/MediaStackServer/Packages/MediaStackKit/.build/out/Intermediates.noindex/MediaStackKit.build/Debug/MediaStackKitTests-p.build/Objects-normal/arm64/ProvisioningTests.swiftdeps",
+    "swiftmodule" : "/Users/maksimmartyskin/projects/xcode/MediaStackServer/Packages/MediaStackKit/.build/out/Intermediates.noindex/MediaStackKit.build/Debug/MediaStackKitTests-p.build/Objects-normal/arm64/ProvisioningTests~partial.swiftmodule"
+  },
+  "/Users/maksimmartyskin/projects/xcode/MediaStackServer/Packages/MediaStackKit/Tests/MediaStackKitTests/SettingsTests.swift" : {
+    "const-values" : "/Users/maksimmartyskin/projects/xcode/MediaStackServer/Packages/MediaStackKit/.build/out/Intermediates.noindex/MediaStackKit.build/Debug/MediaStackKitTests-p.build/Objects-normal/arm64/SettingsTests.swiftconstvalues",
+    "dependencies" : "/Users/maksimmartyskin/projects/xcode/MediaStackServer/Packages/MediaStackKit/.build/out/Intermediates.noindex/MediaStackKit.build/Debug/MediaStackKitTests-p.build/Objects-normal/arm64/SettingsTests.d",
+    "diagnostics" : "/Users/maksimmartyskin/projects/xcode/MediaStackServer/Packages/MediaStackKit/.build/out/Intermediates.noindex/MediaStackKit.build/Debug/MediaStackKitTests-p.build/Objects-normal/arm64/SettingsTests.dia",
+    "index-unit-output-path" : "/MediaStackKit.build/Debug/MediaStackKitTests-p.build/Objects-normal/arm64/SettingsTests.o",
+    "llvm-bc" : "/Users/maksimmartyskin/projects/xcode/MediaStackServer/Packages/MediaStackKit/.build/out/Intermediates.noindex/MediaStackKit.build/Debug/MediaStackKitTests-p.build/Objects-normal/arm64/SettingsTests.bc",
+    "object" : "/Users/maksimmartyskin/projects/xcode/MediaStackServer/Packages/MediaStackKit/.build/out/Intermediates.noindex/MediaStackKit.build/Debug/MediaStackKitTests-p.build/Objects-normal/arm64/SettingsTests.o",
+    "swift-dependencies" : "/Users/maksimmartyskin/projects/xcode/MediaStackServer/Packages/MediaStackKit/.build/out/Intermediates.noindex/MediaStackKit.build/Debug/MediaStackKitTests-p.build/Objects-normal/arm64/SettingsTests.swiftdeps",
+    "swiftmodule" : "/Users/maksimmartyskin/projects/xcode/MediaStackServer/Packages/MediaStackKit/.build/out/Intermediates.noindex/MediaStackKit.build/Debug/MediaStackKitTests-p.build/Objects-normal/arm64/SettingsTests~partial.swiftmodule"
+  },
+  "/Users/maksimmartyskin/projects/xcode/MediaStackServer/Packages/MediaStackKit/Tests/MediaStackKitTests/SupervisorTests.swift" : {
+    "const-values" : "/Users/maksimmartyskin/projects/xcode/MediaStackServer/Packages/MediaStackKit/.build/out/Intermediates.noindex/MediaStackKit.build/Debug/MediaStackKitTests-p.build/Objects-normal/arm64/SupervisorTests.swiftconstvalues",
+    "dependencies" : "/Users/maksimmartyskin/projects/xcode/MediaStackServer/Packages/MediaStackKit/.build/out/Intermediates.noindex/MediaStackKit.build/Debug/MediaStackKitTests-p.build/Objects-normal/arm64/SupervisorTests.d",
+    "diagnostics" : "/Users/maksimmartyskin/projects/xcode/MediaStackServer/Packages/MediaStackKit/.build/out/Intermediates.noindex/MediaStackKit.build/Debug/MediaStackKitTests-p.build/Objects-normal/arm64/SupervisorTests.dia",
+    "index-unit-output-path" : "/MediaStackKit.build/Debug/MediaStackKitTests-p.build/Objects-normal/arm64/SupervisorTests.o",
+    "llvm-bc" : "/Users/maksimmartyskin/projects/xcode/MediaStackServer/Packages/MediaStackKit/.build/out/Intermediates.noindex/MediaStackKit.build/Debug/MediaStackKitTests-p.build/Objects-normal/arm64/SupervisorTests.bc",
+    "object" : "/Users/maksimmartyskin/projects/xcode/MediaStackServer/Packages/MediaStackKit/.build/out/Intermediates.noindex/MediaStackKit.build/Debug/MediaStackKitTests-p.build/Objects-normal/arm64/SupervisorTests.o",
+    "swift-dependencies" : "/Users/maksimmartyskin/projects/xcode/MediaStackServer/Packages/MediaStackKit/.build/out/Intermediates.noindex/MediaStackKit.build/Debug/MediaStackKitTests-p.build/Objects-normal/arm64/SupervisorTests.swiftdeps",
+    "swiftmodule" : "/Users/maksimmartyskin/projects/xcode/MediaStackServer/Packages/MediaStackKit/.build/out/Intermediates.noindex/MediaStackKit.build/Debug/MediaStackKitTests-p.build/Objects-normal/arm64/SupervisorTests~partial.swiftmodule"
+  },
+  "/Users/maksimmartyskin/projects/xcode/MediaStackServer/Packages/MediaStackKit/Tests/MediaStackKitTests/TestSupport.swift" : {
+    "const-values" : "/Users/maksimmartyskin/projects/xcode/MediaStackServer/Packages/MediaStackKit/.build/out/Intermediates.noindex/MediaStackKit.build/Debug/MediaStackKitTests-p.build/Objects-normal/arm64/TestSupport.swiftconstvalues",
+    "dependencies" : "/Users/maksimmartyskin/projects/xcode/MediaStackServer/Packages/MediaStackKit/.build/out/Intermediates.noindex/MediaStackKit.build/Debug/MediaStackKitTests-p.build/Objects-normal/arm64/TestSupport.d",
+    "diagnostics" : "/Users/maksimmartyskin/projects/xcode/MediaStackServer/Packages/MediaStackKit/.build/out/Intermediates.noindex/MediaStackKit.build/Debug/MediaStackKitTests-p.build/Objects-normal/arm64/TestSupport.dia",
+    "index-unit-output-path" : "/MediaStackKit.build/Debug/MediaStackKitTests-p.build/Objects-normal/arm64/TestSupport.o",
+    "llvm-bc" : "/Users/maksimmartyskin/projects/xcode/MediaStackServer/Packages/MediaStackKit/.build/out/Intermediates.noindex/MediaStackKit.build/Debug/MediaStackKitTests-p.build/Objects-normal/arm64/TestSupport.bc",
+    "object" : "/Users/maksimmartyskin/projects/xcode/MediaStackServer/Packages/MediaStackKit/.build/out/Intermediates.noindex/MediaStackKit.build/Debug/MediaStackKitTests-p.build/Objects-normal/arm64/TestSupport.o",
+    "swift-dependencies" : "/Users/maksimmartyskin/projects/xcode/MediaStackServer/Packages/MediaStackKit/.build/out/Intermediates.noindex/MediaStackKit.build/Debug/MediaStackKitTests-p.build/Objects-normal/arm64/TestSupport.swiftdeps",
+    "swiftmodule" : "/Users/maksimmartyskin/projects/xcode/MediaStackServer/Packages/MediaStackKit/.build/out/Intermediates.noindex/MediaStackKit.build/Debug/MediaStackKitTests-p.build/Objects-normal/arm64/TestSupport~partial.swiftmodule"
+  }
+}

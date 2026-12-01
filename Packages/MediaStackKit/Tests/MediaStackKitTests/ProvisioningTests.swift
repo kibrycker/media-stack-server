@@ -1,0 +1,174 @@
+import Foundation
+import XCTest
+@testable import MediaStackKit
+
+private enum ProvisioningTestError: Error {
+    case boom
+}
+
+/// Records step executions and can fail a given step once.
+private actor StepLog {
+    private(set) var entries: [String] = []
+    private var failOnce: Set<String> = []
+
+    func failNext(_ step: String) {
+        failOnce.insert(step)
+    }
+
+    func record(_ step: String) throws {
+        if failOnce.remove(step) != nil {
+            throw ProvisioningTestError.boom
+        }
+        entries.append(step)
+    }
+
+    func snapshot() -> [String] { entries }
+}
+
+final class ProvisioningTests: XCTestCase {
+    private var root: URL!
+
+    override func setUpWithError() throws {
+        root = try TestSupport.makeTemporaryDirectory()
+    }
+
+    override func tearDownWithError() throws {
+        try? FileManager.default.removeItem(at: root)
+    }
+
+    func testProvisioningIsIdempotent() async throws {
+        let log = StepLog()
+        let engine = try makeEngine(
+            manifests: [TestSupport.makeManifest(id: "jellyfin", port: 8096)],
+            steps: [
+                ComponentID("jellyfin"): [
+                    step("create-admin", log),
+                    step("create-libraries", log),
+                ],
+            ]
+        )
+
+        let first = await engine.provision(ComponentID("jellyfin"))
+        XCTAssertEqual(first, .completed(executed: 2))
+        let afterFirst = await log.snapshot()
+        XCTAssertEqual(afterFirst, ["create-admin", "create-libraries"])
+
+        let second = await engine.provision(ComponentID("jellyfin"))
+        XCTAssertEqual(second, .completed(executed: 0))
+        let afterSecond = await log.snapshot()
+        XCTAssertEqual(afterSecond, afterFirst, "completed steps must not run twice")
+
+        let progress = await engine.progress(for: ComponentID("jellyfin"))
+        XCTAssertTrue(progress.isComplete)
+        XCTAssertEqual(progress.completedSteps, ["create-admin", "create-libraries"])
+    }
+
+    func testProvisioningResumesAfterFailure() async throws {
+        let log = StepLog()
+        await log.failNext("b")
+        let engine = try makeEngine(
+            manifests: [TestSupport.makeManifest(id: "sonarr", port: 8989)],
+            steps: [
+                ComponentID("sonarr"): [step("a", log), step("b", log), step("c", log)],
+            ]
+        )
+
+        let failed = await engine.provision(ComponentID("sonarr"))
+        guard case let .failed(step, _) = failed else {
+            return XCTFail("Expected failure, got \(failed)")
+        }
+        XCTAssertEqual(step, "b")
+        var entries = await log.snapshot()
+        XCTAssertEqual(entries, ["a"], "only the steps before the failure ran")
+
+        let progressAfterFailure = await engine.progress(for: ComponentID("sonarr"))
+        XCTAssertEqual(progressAfterFailure.completedSteps, ["a"])
+        XCTAssertFalse(progressAfterFailure.isComplete)
+        XCTAssertNotNil(progressAfterFailure.lastError)
+
+        let resumed = await engine.provision(ComponentID("sonarr"))
+        XCTAssertEqual(resumed, .completed(executed: 2))
+        entries = await log.snapshot()
+        XCTAssertEqual(entries, ["a", "b", "c"], "the failed step and the rest run next time")
+
+        let done = await engine.provision(ComponentID("sonarr"))
+        XCTAssertEqual(done, .completed(executed: 0))
+    }
+
+    func testProvisioningWaitsForReadiness() async throws {
+        let log = StepLog()
+        let engine = try makeEngine(
+            manifests: [TestSupport.makeManifest(id: "radarr", port: 7878)],
+            steps: [ComponentID("radarr"): [step("configure", log)]]
+        )
+
+        let outcome = await engine.provision(ComponentID("radarr")) { _ in false }
+        guard case .skipped = outcome else {
+            return XCTFail("Expected skipped, got \(outcome)")
+        }
+        let entries = await log.snapshot()
+        XCTAssertTrue(entries.isEmpty, "no API calls before readiness")
+    }
+
+    func testProvisionAllHonoursDependencies() async throws {
+        let log = StepLog()
+        await log.failNext("jellyfin")
+        let engine = try makeEngine(
+            manifests: [
+                TestSupport.makeManifest(id: "jellyfin", port: 8096),
+                TestSupport.makeManifest(
+                    id: "sonarr",
+                    port: 8989,
+                    dependsOn: ["jellyfin"]
+                ),
+            ],
+            steps: [
+                ComponentID("jellyfin"): [step("jellyfin", log)],
+                ComponentID("sonarr"): [step("sonarr", log)],
+            ]
+        )
+
+        let first = await engine.provisionAll()
+        guard case .failed = first[ComponentID("jellyfin")] else {
+            return XCTFail("Expected jellyfin to fail")
+        }
+        guard case let .skipped(reason) = first[ComponentID("sonarr")] else {
+            return XCTFail("Expected sonarr to be skipped")
+        }
+        XCTAssertTrue(reason.contains("jellyfin"))
+        var entries = await log.snapshot()
+        XCTAssertEqual(entries, [], "dependent must not run before its dependency")
+
+        let second = await engine.provisionAll()
+        XCTAssertEqual(second[ComponentID("jellyfin")], .completed(executed: 1))
+        XCTAssertEqual(second[ComponentID("sonarr")], .completed(executed: 1))
+        entries = await log.snapshot()
+        XCTAssertEqual(entries, ["jellyfin", "sonarr"])
+    }
+
+    // MARK: - Helpers
+
+    private func step(_ name: String, _ log: StepLog) -> ProvisioningStep {
+        ProvisioningStep(id: name) { _ in
+            try await log.record(name)
+        }
+    }
+
+    private func makeEngine(
+        manifests: [ComponentManifest],
+        steps: [ComponentID: [ProvisioningStep]]
+    ) throws -> ProvisioningEngine {
+        let catalog = try TestSupport.makeCatalog(manifests)
+        let layout = TestSupport.makeLayout(root: root)
+        return try ProvisioningEngine(
+            catalog: catalog,
+            layout: layout,
+            settings: .defaults(),
+            secrets: InMemorySecretStore(),
+            store: ProvisioningLedgerStore(
+                fileURL: layout.stateDirectory.appendingPathComponent("provisioning.json")
+            ),
+            steps: steps
+        )
+    }
+}

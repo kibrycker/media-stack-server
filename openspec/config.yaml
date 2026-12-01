@@ -1,0 +1,62 @@
+# openspec/config.yaml
+schema: spec-driven
+
+context: |
+  Project: MediaStack — autonomous media server for macOS Apple Silicon (arm64).
+  Minimum OS: macOS 14 (Sonoma). No App Sandbox. Distributed as a signed, notarized .dmg.
+
+  Stack: Swift 6, SwiftUI, AppKit where needed, Foundation, posix_spawn for process control.
+  Repository layout: MediaStackServer/ (app target), Packages/MediaStackKit/ (domain logic),
+  Scripts/ (fetch/build/verify), Packaging/ (entitlements, dmg, notarization), Tests/.
+
+  Components (each runs as its own supervised process):
+  - Jellyfin (official macOS arm64 server payload, .NET self-contained + ffmpeg/ffprobe)
+  - Sonarr, Radarr, Prowlarr (.NET self-contained macOS arm64 builds)
+  - Bazarr (relocatable CPython + vendored wheels)
+  - Transmission (transmission-daemon built from source, static deps)
+  - Seerr (built from source at release time, bundled Node.js 22 runtime)
+  - Cloudflare solver (Byparr-compatible headless service on Python + Camoufox)
+
+  HARD CONSTRAINTS:
+  - No Docker. No Homebrew. No pre-installed Python, Node.js, Java or .NET on the user's machine.
+  - Baseline binaries and runtimes MUST be bundled inside the .app:
+    Contents/Resources/Components/<id>/<version>/.
+  - Component versions installed by updates live in a managed runtime directory outside the
+    signed bundle, so independent updates never invalidate the app signature.
+  - The .app bundle is read-only at runtime. All state lives outside it.
+  - Seerr is built from source during release; the shipped bundle contains a production build
+    and its Node runtime.
+  - The Cloudflare solver MUST run headless, without a visible browser window or system Chrome.
+  - All child processes MUST be terminated on quit. No orphaned daemons are allowed.
+  - No launchd KeepAlive agents: servers live only while the app runs.
+
+  CONVENTIONS:
+  - One ProcessSupervisor owns every spawned process; every process is registered, monitored,
+    and terminated on app exit. Process groups are used to kill descendants.
+  - Storage: ~/Library/Application Support/MediaStack/ (configs, data),
+    ~/Library/Logs/MediaStack/ (logs), ~/Library/Caches/MediaStack/ (caches).
+    Media and downloads live in user-chosen folders.
+  - Secrets (API keys, passwords) live in Keychain, not in plain-text config files.
+  - UI: SwiftUI with @Observable. No third-party UI dependencies.
+  - Default ports: Jellyfin 8096, Sonarr 8989, Radarr 7878, Prowlarr 9696,
+    Transmission 9091, Bazarr 6767, Seerr 5055, solver 8191. Loopback by default.
+
+rules:
+  proposal:
+    - Every proposal MUST explain how the change preserves the no-Docker/no-Homebrew constraint.
+    - If a component requires a runtime, the proposal MUST specify how that runtime is bundled
+      or built at release time.
+  specs:
+    - Requirements use SHALL/MUST and describe observable behavior, not implementation details.
+    - Every requirement has at least one WHEN/THEN scenario with a verifiable outcome.
+    - Do not mention Swift types, file paths inside the repository, or APIs of internal modules.
+  design:
+    - Design decisions involving browser engines MUST explicitly address WKWebView vs. Chromium
+      vs. headless-Firefox trade-offs and the Cloudflare fingerprint problem.
+    - Process lifecycle designs MUST cover process groups, SIGTERM/SIGKILL escalation,
+      abnormal app termination, and orphan prevention.
+    - Any third-party binary or runtime MUST have a pinned version, a checksum and a license note.
+  tasks:
+    - Each task MUST be independently verifiable, e.g.
+      "start component -> HTTP 200 -> stop -> verify PID/PGID is gone".
+    - Tasks MUST be ordered so that every dependency is produced before it is consumed.
