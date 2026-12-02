@@ -29,17 +29,22 @@ struct JellyfinClient: Sendable {
         try await client.getJSON("/System/Info/Public")
     }
 
-    /// Waits until the API stops returning `503 Service Unavailable`, which is
-    /// how Jellyfin reports that startup (database migrations, plugins) is
-    /// still in progress. The web pages may already answer 200 at that point,
-    /// so readiness of the process alone is not enough.
+    /// Waits until the full Jellyfin API is serving requests.
+    ///
+    /// Jellyfin 12 first exposes a small setup app on the same port. Its
+    /// `/System/Info/Public` response uses camelCase keys and disappears while
+    /// the main server takes over; the real server answers with PascalCase.
+    /// Requiring the `StartupWizardCompleted` key avoids starting the wizard
+    /// during that handoff.
     func waitUntilAPIReady(timeout: TimeInterval = 180) async throws {
         let deadline = Date().addingTimeInterval(timeout)
         var lastError: Error?
         while Date() < deadline {
             do {
-                let result = try await client.request("GET", path: "/Startup/Configuration")
-                if result.status != 503 {
+                let result = try await client.request("GET", path: "/System/Info/Public")
+                if result.status == 200,
+                   let json = try? result.json(),
+                   json["StartupWizardCompleted"] != nil {
                     return
                 }
                 lastError = HTTPError.status(code: result.status, body: result.text())
@@ -58,12 +63,12 @@ struct JellyfinClient: Sendable {
         password: String,
         serverName: String = "Медиа-сервер"
     ) async throws -> Bool {
+        try await waitUntilAPIReady()
         let info = try await publicInfo()
-        if info["startupWizardCompleted"]?.boolValue == true {
+        if info["StartupWizardCompleted"]?.boolValue == true {
             return false
         }
 
-        try await waitUntilAPIReady()
         _ = try await client.postJSON(
             "/Startup/Configuration",
             [
@@ -73,6 +78,9 @@ struct JellyfinClient: Sendable {
                 "PreferredMetadataLanguage": .string("ru"),
             ]
         )
+        // Jellyfin 12 creates the first user lazily. `POST /Startup/User`
+        // returns 404 until `GET /Startup/User` has initialized that user.
+        _ = try await client.getJSON("/Startup/User")
         _ = try await client.postJSON(
             "/Startup/User",
             ["Name": .string(adminName), "Password": .string(password)]

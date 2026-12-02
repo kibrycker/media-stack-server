@@ -9,6 +9,17 @@ enum PortChecker {
         guard descriptor >= 0 else { return false }
         defer { close(descriptor) }
 
+        // A port with no listener is free even if old connections are in
+        // TIME_WAIT, so match the reuse behaviour of the servers we probe.
+        var reuse: Int32 = 1
+        setsockopt(
+            descriptor,
+            SOL_SOCKET,
+            SO_REUSEADDR,
+            &reuse,
+            socklen_t(MemoryLayout<Int32>.size)
+        )
+
         var address = sockaddr_in()
         address.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
         address.sin_family = sa_family_t(AF_INET)

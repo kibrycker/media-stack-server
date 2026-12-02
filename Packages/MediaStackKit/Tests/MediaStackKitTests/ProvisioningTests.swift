@@ -146,6 +146,77 @@ final class ProvisioningTests: XCTestCase {
         XCTAssertEqual(entries, ["jellyfin", "sonarr"])
     }
 
+    // MARK: - Schema templates
+
+    func testSchemaTemplateSelectsOnlyMatchingImplementation() throws {
+        let schema: JSONValue = .array([
+            .object([
+                "implementation": .string("LazyLibrarian"),
+                "fields": .array([
+                    .object(["name": .string("baseUrl"), "value": .string("http://localhost:5299")]),
+                ]),
+            ]),
+            .object([
+                "implementation": .string("Sonarr"),
+                "fields": .array([
+                    .object(["name": .string("baseUrl"), "value": .string("http://localhost:8989")]),
+                    .object(["name": .string("apiKey"), "value": .null]),
+                ]),
+            ]),
+        ])
+
+        let templates = (schema.arrayValue ?? [])
+            .compactMap { APISchemaTemplate($0, implementation: "Sonarr") }
+        XCTAssertEqual(templates.count, 1)
+        XCTAssertEqual(templates.first?.implementation, "Sonarr")
+
+        let rendered = try XCTUnwrap(templates.first).rendered([
+            "baseUrl": .string("http://127.0.0.1:9000"),
+            "apiKey": .string("secret"),
+        ])
+        let fields = rendered["fields"]?.arrayValue ?? []
+        XCTAssertEqual(
+            fields.first(where: { $0["name"]?.stringValue == "baseUrl" })?["value"]?.stringValue,
+            "http://127.0.0.1:9000"
+        )
+        XCTAssertEqual(
+            fields.first(where: { $0["name"]?.stringValue == "apiKey" })?["value"]?.stringValue,
+            "secret"
+        )
+    }
+
+    // MARK: - Jellyfin network.xml
+
+    func testJellyfinNetworkFileWritesAndMergesPort() throws {
+        let config = root.appendingPathComponent("jellyfin/config", isDirectory: true)
+        let file = JellyfinNetworkFile(fileURL: JellyfinNetworkFile.url(in: config))
+
+        XCTAssertTrue(try file.ensure(port: 8096))
+        let document = try XMLDocument(contentsOf: file.fileURL)
+        XCTAssertEqual(
+            document.rootElement()?.elements(forName: "InternalHttpPort").first?.stringValue,
+            "8096"
+        )
+
+        XCTAssertFalse(try file.ensure(port: 8096), "same port must not rewrite the file")
+
+        let merged = try XMLDocument(contentsOf: file.fileURL)
+        let rootElement = try XCTUnwrap(merged.rootElement())
+        rootElement.elements(forName: "BaseUrl").first?.stringValue = "/jellyfin"
+        rootElement.elements(forName: "EnableHttps").first?.stringValue = "true"
+        try merged.xmlData().write(to: file.fileURL)
+
+        XCTAssertTrue(try file.ensure(port: 9000))
+        let updated = try XMLDocument(contentsOf: file.fileURL)
+        let updatedRoot = try XCTUnwrap(updated.rootElement())
+        XCTAssertEqual(
+            updatedRoot.elements(forName: "InternalHttpPort").first?.stringValue,
+            "9000"
+        )
+        XCTAssertEqual(updatedRoot.elements(forName: "BaseUrl").first?.stringValue, "/jellyfin")
+        XCTAssertEqual(updatedRoot.elements(forName: "EnableHttps").first?.stringValue, "true")
+    }
+
     // MARK: - Helpers
 
     private func step(_ name: String, _ log: StepLog) -> ProvisioningStep {

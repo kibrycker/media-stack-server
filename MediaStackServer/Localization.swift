@@ -1,0 +1,394 @@
+import Foundation
+import Observation
+
+/// Every user-facing string. Keeping keys in one place makes the RU/EN switch
+/// complete and prevents hard-coded text from leaking into views.
+enum L10nKey: String, CaseIterable {
+    case appName
+    case appSubtitle
+
+    case sidebarOverview
+    case sidebarComponents
+    case sidebarIntegrations
+    case sidebarUpdates
+    case sidebarLogs
+    case sidebarSettings
+
+    case actionStart
+    case actionStop
+    case actionRestart
+    case actionOpen
+    case actionRetry
+    case actionCancel
+    case actionSave
+    case actionApply
+    case actionCheck
+    case actionRepair
+    case actionRepairAll
+    case actionRefresh
+    case actionContinue
+    case actionBack
+    case actionDone
+    case actionClose
+    case actionExportDiagnostics
+    case actionCreateBackup
+    case actionRestore
+    case actionShowLog
+    case actionInstall
+    case actionOpenPage
+    case actionManualChallenge
+    case actionStartAll
+    case actionStopAll
+    case actionAddDirectory
+
+    case stateDisabled
+    case stateStopped
+    case stateStarting
+    case stateRunning
+    case stateStopping
+    case stateCrashed
+    case stateUnavailable
+    case stateUnknown
+
+    case overviewTitle
+    case overviewRunningCount
+    case overviewAllGood
+    case overviewNeedsAttention
+    case overviewQuickActions
+    case overviewIntegrations
+    case overviewNoProblems
+    case overviewProblems
+
+    case componentsTitle
+    case componentsPort
+    case componentsVersion
+    case componentsLastError
+    case componentsNoError
+    case componentsEmpty
+
+    case settingsTitle
+    case settingsGeneral
+    case settingsMediaDirectories
+    case settingsDownloadDirectory
+    case settingsPorts
+    case settingsPort
+    case settingsAutoStart
+    case settingsNetwork
+    case settingsAllowLAN
+    case settingsLANComponents
+    case settingsLogging
+    case settingsLogLevel
+    case settingsMaxFileSize
+    case settingsMaxFiles
+    case settingsRedact
+    case settingsUpdates
+    case settingsCheckAutomatically
+    case settingsChannel
+    case settingsStable
+    case settingsBeta
+    case settingsAutoUpdateComponents
+    case settingsLanguage
+    case settingsRestartWarning
+    case settingsRestartConfirm
+    case settingsPortConflict
+    case settingsRemove
+
+    case onboardingTitle
+    case onboardingWelcomeTitle
+    case onboardingWelcomeBody
+    case onboardingCompatibilityTitle
+    case onboardingSupported
+    case onboardingUnsupported
+    case onboardingDirectoriesTitle
+    case onboardingDirectoriesBody
+    case onboardingPortsTitle
+    case onboardingPortsBody
+    case onboardingStartTitle
+    case onboardingStartBody
+    case onboardingSkip
+    case onboardingFinish
+
+    case integrationsTitle
+    case integrationsCheckAll
+    case integrationsOk
+    case integrationsBroken
+    case integrationsUnknown
+    case integrationsEmpty
+    case integrationsSolverManual
+
+    case updatesTitle
+    case updatesApp
+    case updatesComponents
+    case updatesBackups
+    case updatesJournal
+    case updatesCheck
+    case updatesNoUpdates
+    case updatesAvailable
+    case updatesInstall
+    case updatesBlocked
+    case updatesRequires
+    case updatesEmptyFeed
+    case updatesBackupNow
+    case updatesRestoreConfirm
+    case updatesNoBackups
+    case updatesNoJournal
+    case updatesInstalling
+    case updatesMinApp
+    case updatesCurrent
+
+    case logsTitle
+    case logsComponent
+    case logsSearch
+    case logsFollow
+    case logsLevel
+    case logsEmpty
+    case logsChoose
+    case logsLines
+
+    case errorTitle
+    case noticeTitle
+    case busyLabel
+
+    case manualTitle
+    case manualIntro
+    case manualURL
+    case manualLoad
+    case manualSolved
+    case manualWaiting
+    case manualSubmit
+    case manualCookieCount
+}
+
+@MainActor
+@Observable
+final class Localization {
+    enum Language: String, CaseIterable, Identifiable {
+        case ru
+        case en
+
+        var id: String { rawValue }
+        var title: String {
+            switch self {
+            case .ru: "Русский"
+            case .en: "English"
+            }
+        }
+    }
+
+    private static let storageKey = "MediaStackLanguage"
+
+    var language: Language {
+        didSet { UserDefaults.standard.set(language.rawValue, forKey: Self.storageKey) }
+    }
+
+    init() {
+        let stored = UserDefaults.standard.string(forKey: Self.storageKey)
+        language = Language(rawValue: stored ?? "") ?? .ru
+    }
+
+    subscript(_ key: L10nKey) -> String { text(key) }
+
+    func text(_ key: L10nKey) -> String {
+        let entry = Self.table[key] ?? (key.rawValue, key.rawValue)
+        return language == .en ? entry.en : entry.ru
+    }
+
+    func format(_ key: L10nKey, _ arguments: CVarArg...) -> String {
+        String(format: text(key), locale: Locale(identifier: language.rawValue), arguments: arguments)
+    }
+
+    // MARK: - Table
+
+    private static let table: [L10nKey: (ru: String, en: String)] = [
+        .appName: ("Медиа-сервер", "MediaStack"),
+        .appSubtitle: (
+            "Автономный медиасервер для Apple Silicon",
+            "Self-contained media server for Apple Silicon"
+        ),
+
+        .sidebarOverview: ("Обзор", "Overview"),
+        .sidebarComponents: ("Компоненты", "Components"),
+        .sidebarIntegrations: ("Интеграции", "Integrations"),
+        .sidebarUpdates: ("Обновления", "Updates"),
+        .sidebarLogs: ("Логи", "Logs"),
+        .sidebarSettings: ("Настройки", "Settings"),
+
+        .actionStart: ("Запустить", "Start"),
+        .actionStop: ("Остановить", "Stop"),
+        .actionRestart: ("Перезапустить", "Restart"),
+        .actionOpen: ("Открыть", "Open"),
+        .actionRetry: ("Повторить", "Retry"),
+        .actionCancel: ("Отмена", "Cancel"),
+        .actionSave: ("Сохранить", "Save"),
+        .actionApply: ("Применить", "Apply"),
+        .actionCheck: ("Проверить", "Check"),
+        .actionRepair: ("Починить", "Repair"),
+        .actionRepairAll: ("Починить все", "Repair all"),
+        .actionRefresh: ("Обновить", "Refresh"),
+        .actionContinue: ("Продолжить", "Continue"),
+        .actionBack: ("Назад", "Back"),
+        .actionDone: ("Готово", "Done"),
+        .actionClose: ("Закрыть", "Close"),
+        .actionExportDiagnostics: ("Экспорт диагностики", "Export diagnostics"),
+        .actionCreateBackup: ("Создать резервную копию", "Create backup"),
+        .actionRestore: ("Восстановить", "Restore"),
+        .actionShowLog: ("Показать лог", "Show log"),
+        .actionInstall: ("Установить", "Install"),
+        .actionOpenPage: ("Открыть страницу", "Open page"),
+        .actionManualChallenge: ("Пройти challenge вручную", "Solve challenge manually"),
+        .actionStartAll: ("Запустить всё", "Start all"),
+        .actionStopAll: ("Остановить всё", "Stop all"),
+        .actionAddDirectory: ("Добавить каталог", "Add folder"),
+
+        .stateDisabled: ("Отключён", "Disabled"),
+        .stateStopped: ("Остановлен", "Stopped"),
+        .stateStarting: ("Запускается", "Starting"),
+        .stateRunning: ("Работает", "Running"),
+        .stateStopping: ("Останавливается", "Stopping"),
+        .stateCrashed: ("Упал", "Crashed"),
+        .stateUnavailable: ("Недоступен", "Unavailable"),
+        .stateUnknown: ("Неизвестно", "Unknown"),
+
+        .overviewTitle: ("Состояние медиасервера", "Media server status"),
+        .overviewRunningCount: ("Работают %d из %d компонентов", "%d of %d components are running"),
+        .overviewAllGood: ("Все компоненты работают", "All components are running"),
+        .overviewNeedsAttention: ("Требуется внимание", "Needs attention"),
+        .overviewQuickActions: ("Быстрые действия", "Quick actions"),
+        .overviewIntegrations: ("Связи", "Connections"),
+        .overviewNoProblems: ("Разрывов не найдено", "No broken connections"),
+        .overviewProblems: ("Проблемных связей: %d", "Broken connections: %d"),
+
+        .componentsTitle: ("Компоненты", "Components"),
+        .componentsPort: ("Порт", "Port"),
+        .componentsVersion: ("Версия", "Version"),
+        .componentsLastError: ("Последняя ошибка", "Last error"),
+        .componentsNoError: ("Ошибок нет", "No errors"),
+        .componentsEmpty: ("В каталоге нет компонентов", "The catalog has no components"),
+
+        .settingsTitle: ("Настройки", "Settings"),
+        .settingsGeneral: ("Общие", "General"),
+        .settingsMediaDirectories: ("Каталоги медиатеки", "Media folders"),
+        .settingsDownloadDirectory: ("Каталог загрузок", "Download folder"),
+        .settingsPorts: ("Порты", "Ports"),
+        .settingsPort: ("Порт", "Port"),
+        .settingsAutoStart: ("Автозапуск", "Start automatically"),
+        .settingsNetwork: ("Сеть", "Network"),
+        .settingsAllowLAN: ("Доступ из локальной сети", "Allow access from the local network"),
+        .settingsLANComponents: ("Компоненты в локальной сети", "Components on the local network"),
+        .settingsLogging: ("Логирование", "Logging"),
+        .settingsLogLevel: ("Уровень логов", "Log level"),
+        .settingsMaxFileSize: ("Максимальный размер файла, КБ", "Maximum file size, KB"),
+        .settingsMaxFiles: ("Количество файлов", "Number of files"),
+        .settingsRedact: ("Скрывать секреты в логах", "Redact secrets in logs"),
+        .settingsUpdates: ("Обновления", "Updates"),
+        .settingsCheckAutomatically: ("Проверять автоматически", "Check automatically"),
+        .settingsChannel: ("Канал обновлений", "Update channel"),
+        .settingsStable: ("Стабильный", "Stable"),
+        .settingsBeta: ("Бета", "Beta"),
+        .settingsAutoUpdateComponents: ("Обновлять автоматически", "Update automatically"),
+        .settingsLanguage: ("Язык интерфейса", "Interface language"),
+        .settingsRestartWarning: (
+            "Изменения портов или автозапуска потребуют перезапуска затронутых компонентов.",
+            "Changing ports or auto-start requires restarting the affected components."
+        ),
+        .settingsRestartConfirm: (
+            "Перезапустить компоненты сейчас?",
+            "Restart the affected components now?"
+        ),
+        .settingsPortConflict: ("Порт уже занят", "Port is already in use"),
+        .settingsRemove: ("Удалить", "Remove"),
+
+        .onboardingTitle: ("Первый запуск", "First run"),
+        .onboardingWelcomeTitle: ("Добро пожаловать в Медиа-сервер", "Welcome to MediaStack"),
+        .onboardingWelcomeBody: (
+            "Приложение само скачает и запустит Jellyfin, Sonarr, Radarr, Prowlarr, "
+                + "Transmission, Bazarr, Seerr и решатель Cloudflare. Ничего устанавливать отдельно не нужно.",
+            "The app runs Jellyfin, Sonarr, Radarr, Prowlarr, Transmission, Bazarr, Seerr "
+                + "and the Cloudflare solver by itself. Nothing else needs to be installed."
+        ),
+        .onboardingCompatibilityTitle: ("Проверка совместимости", "Compatibility check"),
+        .onboardingSupported: ("Этот Mac поддерживается", "This Mac is supported"),
+        .onboardingUnsupported: ("Mac не поддерживается", "This Mac is not supported"),
+        .onboardingDirectoriesTitle: ("Каталоги", "Folders"),
+        .onboardingDirectoriesBody: (
+            "Выберите, где хранить медиатеку и загрузки. Приложение запомнит выбор, "
+                + "даже если онбординг будет прерван.",
+            "Choose where media and downloads live. The choice is kept even if onboarding "
+                + "is interrupted."
+        ),
+        .onboardingPortsTitle: ("Порты", "Ports"),
+        .onboardingPortsBody: (
+            "Порты назначены автоматически. Конфликты подсвечены, их можно изменить в настройках.",
+            "Ports are assigned automatically. Conflicts are highlighted and can be changed in Settings."
+        ),
+        .onboardingStartTitle: ("Запуск", "Start"),
+        .onboardingStartBody: (
+            "Сейчас приложение запустит компоненты и настроит связи между ними.",
+            "The app will now start the components and configure the connections between them."
+        ),
+        .onboardingSkip: ("Пропустить", "Skip"),
+        .onboardingFinish: ("Завершить", "Finish"),
+
+        .integrationsTitle: ("Интеграции", "Integrations"),
+        .integrationsCheckAll: ("Проверить все связи", "Check all connections"),
+        .integrationsOk: ("Работает", "Working"),
+        .integrationsBroken: ("Разрыв", "Broken"),
+        .integrationsUnknown: ("Нет данных", "Unknown"),
+        .integrationsEmpty: ("Связи ещё не проверены", "Connections have not been checked yet"),
+        .integrationsSolverManual: (
+            "Если индексатор требует Cloudflare, решатель можно пройти вручную.",
+            "If an indexer requires Cloudflare, the challenge can be solved manually."
+        ),
+
+        .updatesTitle: ("Обновления и резервные копии", "Updates and backups"),
+        .updatesApp: ("Приложение", "Application"),
+        .updatesComponents: ("Компоненты", "Components"),
+        .updatesBackups: ("Резервные копии", "Backups"),
+        .updatesJournal: ("Журнал обновлений", "Update history"),
+        .updatesCheck: ("Проверить обновления", "Check for updates"),
+        .updatesNoUpdates: ("Обновлений нет", "No updates available"),
+        .updatesAvailable: ("Доступна версия %@", "Version %@ is available"),
+        .updatesInstall: ("Установить обновление", "Install update"),
+        .updatesBlocked: ("Заблокировано", "Blocked"),
+        .updatesRequires: ("Требует %@", "Requires %@"),
+        .updatesEmptyFeed: (
+            "Канал обновлений не настроен. Укажите MSAppcastURL и MSComponentsFeedUrl в Info.plist.",
+            "The update channel is not configured. Set MSAppcastURL and MSComponentsFeedUrl in Info.plist."
+        ),
+        .updatesBackupNow: ("Создать копию", "Create backup"),
+        .updatesRestoreConfirm: (
+            "Восстановить данные из этой копии? Текущие конфигурации будут заменены.",
+            "Restore data from this backup? Current configurations will be replaced."
+        ),
+        .updatesNoBackups: ("Резервных копий пока нет", "No backups yet"),
+        .updatesNoJournal: ("Журнал пуст", "The history is empty"),
+        .updatesInstalling: ("Установка…", "Installing…"),
+        .updatesMinApp: ("Нужна версия приложения %@", "Requires app version %@"),
+        .updatesCurrent: ("Установлена версия %@", "Installed version %@"),
+
+        .logsTitle: ("Логи", "Logs"),
+        .logsComponent: ("Компонент", "Component"),
+        .logsSearch: ("Поиск", "Search"),
+        .logsFollow: ("Следить за новыми", "Follow new lines"),
+        .logsLevel: ("Уровень", "Level"),
+        .logsEmpty: ("Записей нет", "No entries"),
+        .logsChoose: ("Выберите компонент", "Choose a component"),
+        .logsLines: ("Строк: %d", "Lines: %d"),
+
+        .errorTitle: ("Ошибка", "Error"),
+        .noticeTitle: ("Готово", "Done"),
+        .busyLabel: ("Выполняется…", "Working…"),
+
+        .manualTitle: ("Ручное прохождение Cloudflare", "Manual Cloudflare challenge"),
+        .manualIntro: (
+            "Введите адрес индексатора. Пройдите проверку в этом окне — cookies будут переданы решателю.",
+            "Enter the indexer URL. Solve the challenge in this window; cookies will be passed to the solver."
+        ),
+        .manualURL: ("Адрес индексатора", "Indexer URL"),
+        .manualLoad: ("Загрузить", "Load"),
+        .manualSolved: ("Проверка пройдена", "Challenge solved"),
+        .manualWaiting: ("Ожидание проверки…", "Waiting for the challenge…"),
+        .manualSubmit: ("Передать cookies", "Pass cookies"),
+        .manualCookieCount: ("Найдено cookies: %d", "Cookies found: %d"),
+    ]
+}

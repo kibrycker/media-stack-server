@@ -1,0 +1,290 @@
+import SwiftUI
+
+struct SettingsView: View {
+    @Bindable var model: AppModel
+
+    var body: some View {
+        Form {
+            generalSection
+            directoriesSection
+            portsSection
+            networkSection
+            loggingSection
+            updatesSection
+            languageSection
+            diagnosticsSection
+        }
+        .formStyle(.grouped)
+        .navigationTitle(model.localization[.settingsTitle])
+        .toolbar {
+            ToolbarItem {
+                Button(model.localization[.actionApply]) {
+                    Task { await model.applySettings() }
+                }
+                .keyboardShortcut("s", modifiers: .command)
+            }
+        }
+    }
+
+    private var generalSection: some View {
+        Section(model.localization[.settingsGeneral]) {
+            LabeledContent(model.localization[.settingsChannel]) {
+                Picker("", selection: $model.settingsDraft.updates.channel) {
+                    Text(model.localization[.settingsStable]).tag(UpdateChannel.stable)
+                    Text(model.localization[.settingsBeta]).tag(UpdateChannel.beta)
+                }
+                .labelsHidden()
+                .frame(maxWidth: 160)
+            }
+            Text(model.localization[.settingsRestartWarning])
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    private var directoriesSection: some View {
+        Section(model.localization[.settingsMediaDirectories]) {
+            ForEach(Array(model.settingsDraft.mediaDirectories.enumerated()), id: \.offset) { index, path in
+                HStack {
+                    Text(path)
+                        .font(.callout.monospaced())
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                        .textSelection(.enabled)
+                    Spacer()
+                    Button {
+                        model.settingsDraft.mediaDirectories.remove(at: index)
+                    } label: {
+                        Image(systemName: "minus.circle")
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(Text(model.localization[.settingsRemove]))
+                }
+            }
+            Button {
+                model.chooseDirectory(current: "") { path in
+                    model.settingsDraft.mediaDirectories.append(path)
+                }
+            } label: {
+                Label(model.localization[.actionAddDirectory], systemImage: "plus")
+            }
+
+            LabeledContent(model.localization[.settingsDownloadDirectory]) {
+                HStack {
+                    Text(
+                        model.settingsDraft.downloadDirectory.isEmpty
+                            ? "—"
+                            : model.settingsDraft.downloadDirectory
+                    )
+                    .font(.callout.monospaced())
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                    .frame(maxWidth: 320, alignment: .trailing)
+                    Button {
+                        model.chooseDirectory(current: model.settingsDraft.downloadDirectory) { path in
+                            model.settingsDraft.downloadDirectory = path
+                        }
+                    } label: {
+                        Image(systemName: "folder")
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+    }
+
+    private var portsSection: some View {
+        Section(model.localization[.settingsPorts]) {
+            ForEach(model.components) { manifest in
+                LabeledContent {
+                    VStack(alignment: .trailing, spacing: 2) {
+                        TextField(
+                            "",
+                            value: portBinding(manifest),
+                            format: .number.grouping(.never)
+                        )
+                        .textFieldStyle(.roundedBorder)
+                        .frame(width: 90)
+                        .multilineTextAlignment(.trailing)
+                        if let issue = model.portIssue(for: manifest.id) {
+                            Text(issue)
+                                .font(.caption2)
+                                .foregroundStyle(.red)
+                        }
+                    }
+                } label: {
+                    HStack(spacing: 8) {
+                        Text(manifest.displayName)
+                        Toggle(
+                            model.localization[.settingsAutoStart],
+                            isOn: autoStartBinding(manifest)
+                        )
+                        .toggleStyle(.checkbox)
+                        .font(.caption)
+                    }
+                }
+            }
+            if !model.settingsIssues.isEmpty {
+                ForEach(model.settingsIssues, id: \.field) { issue in
+                    Label(issue.description, systemImage: "exclamationmark.triangle")
+                        .font(.caption)
+                        .foregroundStyle(.red)
+                }
+            }
+        }
+    }
+
+    private var networkSection: some View {
+        Section(model.localization[.settingsNetwork]) {
+            Toggle(
+                model.localization[.settingsAllowLAN],
+                isOn: $model.settingsDraft.network.allowLANAccess
+            )
+            if model.settingsDraft.network.allowLANAccess {
+                ForEach(model.components) { manifest in
+                    Toggle(
+                        manifest.displayName,
+                        isOn: lanBinding(manifest)
+                    )
+                    .toggleStyle(.checkbox)
+                }
+            }
+        }
+    }
+
+    private var loggingSection: some View {
+        Section(model.localization[.settingsLogging]) {
+            LabeledContent(model.localization[.settingsLogLevel]) {
+                Picker("", selection: $model.settingsDraft.logging.level) {
+                    ForEach(LogLevel.allCases, id: \.self) { level in
+                        Text(level.rawValue.uppercased()).tag(level)
+                    }
+                }
+                .labelsHidden()
+                .frame(maxWidth: 140)
+            }
+            LabeledContent(model.localization[.settingsMaxFileSize]) {
+                TextField(
+                    "",
+                    value: $model.settingsDraft.logging.maxFileSizeBytes,
+                    format: .number.grouping(.never)
+                )
+                .textFieldStyle(.roundedBorder)
+                .frame(width: 120)
+                .multilineTextAlignment(.trailing)
+            }
+            LabeledContent(model.localization[.settingsMaxFiles]) {
+                TextField(
+                    "",
+                    value: $model.settingsDraft.logging.maxFiles,
+                    format: .number.grouping(.never)
+                )
+                .textFieldStyle(.roundedBorder)
+                .frame(width: 80)
+                .multilineTextAlignment(.trailing)
+            }
+            Toggle(
+                model.localization[.settingsRedact],
+                isOn: $model.settingsDraft.logging.redactSecrets
+            )
+        }
+    }
+
+    private var updatesSection: some View {
+        Section(model.localization[.settingsUpdates]) {
+            Toggle(
+                model.localization[.settingsCheckAutomatically],
+                isOn: $model.settingsDraft.updates.checkAutomatically
+            )
+            Text(model.localization[.settingsAutoUpdateComponents])
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            ForEach(model.components) { manifest in
+                Toggle(
+                    manifest.displayName,
+                    isOn: autoUpdateBinding(manifest)
+                )
+                .toggleStyle(.checkbox)
+                .font(.callout)
+            }
+        }
+    }
+
+    private var languageSection: some View {
+        Section(model.localization[.settingsLanguage]) {
+            Picker("", selection: Binding(
+                get: { model.localization.language },
+                set: { model.localization.language = $0 }
+            )) {
+                ForEach(Localization.Language.allCases) { language in
+                    Text(language.title).tag(language)
+                }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+        }
+    }
+
+    private var diagnosticsSection: some View {
+        Section {
+            Button {
+                Task { await model.exportDiagnostics() }
+            } label: {
+                Label(
+                    model.localization[.actionExportDiagnostics],
+                    systemImage: "stethoscope"
+                )
+            }
+        }
+    }
+
+    // MARK: - Bindings
+
+    private func portBinding(_ manifest: ComponentManifest) -> Binding<Int> {
+        Binding(
+            get: { model.settingsDraft.ports[manifest.id] ?? manifest.defaultPort },
+            set: { model.settingsDraft.ports[manifest.id] = $0 }
+        )
+    }
+
+    private func autoStartBinding(_ manifest: ComponentManifest) -> Binding<Bool> {
+        Binding(
+            get: { model.settingsDraft.isAutoStart(manifest) },
+            set: { model.settingsDraft.autoStart[manifest.id] = $0 }
+        )
+    }
+
+    private func lanBinding(_ manifest: ComponentManifest) -> Binding<Bool> {
+        Binding(
+            get: {
+                model.settingsDraft.network.lanComponents.contains(manifest.id)
+            },
+            set: { isOn in
+                var list = model.settingsDraft.network.lanComponents
+                if isOn {
+                    if !list.contains(manifest.id) { list.append(manifest.id) }
+                } else {
+                    list.removeAll { $0 == manifest.id }
+                }
+                model.settingsDraft.network.lanComponents = list
+            }
+        )
+    }
+
+    private func autoUpdateBinding(_ manifest: ComponentManifest) -> Binding<Bool> {
+        Binding(
+            get: {
+                model.settingsDraft.updates.autoUpdateComponents.contains(manifest.id)
+            },
+            set: { isOn in
+                var list = model.settingsDraft.updates.autoUpdateComponents
+                if isOn {
+                    if !list.contains(manifest.id) { list.append(manifest.id) }
+                } else {
+                    list.removeAll { $0 == manifest.id }
+                }
+                model.settingsDraft.updates.autoUpdateComponents = list
+            }
+        )
+    }
+}

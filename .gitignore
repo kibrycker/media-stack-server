@@ -1,3 +1,7 @@
 Vendor/
 .DS_Store
 *.xcuserstate
+.build/
+.swiftpm/
+DerivedData/
+.idea/

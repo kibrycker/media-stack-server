@@ -11,6 +11,17 @@ enum ProvisioningSecretKey {
     static let bazarrAPIKey = "provisioning.bazarr.apiKey"
     static let transmissionPassword = "provisioning.transmission.password"
     static let seerrAPIKey = "provisioning.seerr.apiKey"
+
+    static let all = [
+        jellyfinAdminPassword,
+        jellyfinAPIKey,
+        sonarrAPIKey,
+        radarrAPIKey,
+        prowlarrAPIKey,
+        bazarrAPIKey,
+        transmissionPassword,
+        seerrAPIKey,
+    ]
 }
 
 enum ProvisioningSecretError: Error, LocalizedError {
@@ -138,6 +149,12 @@ struct ComponentPreparation: Sendable {
         try layout.createComponentDirectories(id)
 
         switch id.rawValue {
+        case "jellyfin":
+            try JellyfinNetworkFile(
+                fileURL: JellyfinNetworkFile.url(
+                    in: layout.configDirectory(id)
+                )
+            ).ensure(port: port)
         case "sonarr":
             let key = try secrets.ensure(ProvisioningSecretKey.sonarrAPIKey)
             try ServarrConfigFile.ensure(

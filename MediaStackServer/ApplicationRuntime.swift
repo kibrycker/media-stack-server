@@ -17,6 +17,8 @@ final class ApplicationRuntime {
     private(set) var preparation: ComponentPreparation?
     private(set) var provisioning: ProvisioningEngine?
     private(set) var lastOutcomes: [ComponentID: ProvisioningOutcome] = [:]
+    private(set) var layout: DataLayout?
+    private(set) var managedRegistry: ManagedComponentRegistry?
     private var configuredCatalog: ComponentCatalog?
     private var bundle: Bundle = .main
     private var settingsStore: SettingsStore?
@@ -25,6 +27,10 @@ final class ApplicationRuntime {
     private init() {}
 
     var isConfigured: Bool { supervisor != nil }
+
+    var appVersion: String {
+        bundle.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0"
+    }
 
     /// Builds the supervisor once. Later calls are ignored so a catalog reload
     /// cannot leave two owners of the same processes.
@@ -53,6 +59,15 @@ final class ApplicationRuntime {
             let settings = loaded ?? .defaults()
             self.settingsStore = store
             self.settings = settings
+            self.layout = layout
+
+            let registry = ManagedComponentRegistry(
+                fileURL: layout.stateDirectory
+                    .appendingPathComponent("updates", isDirectory: true)
+                    .appendingPathComponent("installed.json")
+            )
+            self.managedRegistry = registry
+            let installations = (try? registry.load()) ?? [:]
 
             let preparation = ComponentPreparation(
                 catalog: catalog,
@@ -72,6 +87,13 @@ final class ApplicationRuntime {
                 let id = manifest.componentID
                 ports[id] = settings.port(for: manifest)
                 autoStart[id] = settings.isAutoStart(manifest)
+
+                if let managed = installations[id.rawValue],
+                   FileManager.default.isExecutableFile(atPath: managed.executablePath) {
+                    executables[id] = URL(fileURLWithPath: managed.executablePath)
+                    continue
+                }
+
                 guard let componentsRoot else { continue }
                 let executable = componentsRoot
                     .appendingPathComponent(manifest.directory, isDirectory: true)
@@ -173,10 +195,222 @@ final class ApplicationRuntime {
     }
 
     /// Stops every component with a hard deadline before the app is allowed to exit.
-    func shutdown() async {
-        guard let supervisor else { return }
-        await supervisor.shutdown(totalDeadline: .seconds(20))
+    /// Returns components that had to be killed after the deadline.
+    @discardableResult
+    func shutdown() async -> [ComponentID] {
+        guard let supervisor else { return [] }
+        return await supervisor.shutdown(totalDeadline: .seconds(20))
     }
+
+    // MARK: - Component actions
+
+    func allStatuses() async -> [ComponentStatus] {
+        await supervisor?.allStatuses() ?? []
+    }
+
+    func status(for id: ComponentID) async -> ComponentStatus {
+        await supervisor?.status(for: id) ?? ComponentStatus(id: id)
+    }
+
+    func startComponent(_ id: ComponentID) async throws {
+        guard let supervisor else { throw MediaStackError.notRunning(id.rawValue) }
+        try await supervisor.start(id)
+    }
+
+    func stopComponent(_ id: ComponentID) async throws {
+        guard let supervisor else { return }
+        try await supervisor.stop(id)
+    }
+
+    func restartComponent(_ id: ComponentID) async throws {
+        guard let supervisor else { throw MediaStackError.notRunning(id.rawValue) }
+        try await supervisor.restart(id)
+    }
+
+    /// Installed version from the managed layer, or the bundle catalog version.
+    func version(for id: ComponentID) -> String? {
+        if let managed = managedRegistry?.installation(for: id) { return managed.version }
+        return configuredCatalog?.manifest(for: id)?.version
+    }
+
+    func webURL(for id: ComponentID) -> URL? {
+        guard let manifest = configuredCatalog?.manifest(for: id) else { return nil }
+        let port = settings.port(for: manifest)
+        let path = manifest.webPath ?? "/"
+        return URL(string: "http://127.0.0.1:\(port)\(path.hasPrefix("/") ? path : "/" + path)")
+    }
+
+    func port(for id: ComponentID) -> Int? {
+        guard let manifest = configuredCatalog?.manifest(for: id) else { return nil }
+        return settings.port(for: manifest)
+    }
+
+    func logURL(for id: ComponentID) -> URL? {
+        layout?.logFile(id)
+    }
+
+    // MARK: - Diagnostics
+
+    /// Collects every known secret so it can be removed from the archive.
+    func exportDiagnostics() throws -> URL {
+        guard let layout, let catalog = configuredCatalog else {
+            throw MediaStackError.permissionDenied(path: "diagnostics")
+        }
+        let logFiles = catalog.components.map { layout.logFile($0.componentID) }
+        var secretValues: [String] = []
+        for key in ProvisioningSecretKey.all {
+            if let value = try? secrets.secret(for: key), !value.isEmpty {
+                secretValues.append(value)
+            }
+        }
+        let redactor = SecretRedactor(secrets: secretValues)
+        let metadata: [String: String] = [
+            "appVersion": appVersion,
+            "dataDirectory": layout.applicationSupport.path,
+            "components": catalog.components
+                .map { "\($0.id)=\(version(for: $0.componentID) ?? $0.version)" }
+                .joined(separator: ", "),
+        ]
+        return try DiagnosticsExporter(redactor: redactor).export(
+            logFiles: logFiles,
+            metadata: metadata,
+            destinationDirectory: layout.applicationSupport
+        )
+    }
+
+    // MARK: - Backups and updates
+
+    func backupManager() -> BackupManager? {
+        layout.map { BackupManager(layout: $0) }
+    }
+
+    func listBackups() throws -> [BackupRecord] {
+        try backupManager()?.list() ?? []
+    }
+
+    func createBackup(ids: [ComponentID]) throws -> BackupRecord {
+        guard let manager = backupManager(), let catalog = configuredCatalog else {
+            throw MediaStackError.notRunning("backup")
+        }
+        let components = ids.compactMap { id -> (ComponentID, String)? in
+            guard let version = version(for: id) else { return nil }
+            return (id, version)
+        }
+        return try manager.backup(components: components, appVersion: appVersion)
+    }
+
+    func restoreBackup(_ record: BackupRecord) throws {
+        guard let manager = backupManager() else {
+            throw MediaStackError.notRunning("backup")
+        }
+        try manager.restore(record)
+    }
+
+    func pruneBackups(maxCount: Int = 10) throws {
+        try backupManager()?.prune(maxCount: maxCount)
+    }
+
+    func updateJournal() -> UpdateJournal? {
+        layout.map {
+            UpdateJournal(
+                fileURL: $0.stateDirectory
+                    .appendingPathComponent("updates", isDirectory: true)
+                    .appendingPathComponent("journal.json")
+            )
+        }
+    }
+
+    func onboardingStore() -> OnboardingStore? {
+        layout.map { OnboardingStore(fileURL: $0.stateDirectory.appendingPathComponent("onboarding.json")) }
+    }
+
+    func updateJournalEntries() -> [UpdateJournalEntry] {
+        (try? updateJournal()?.load()) ?? []
+    }
+
+    /// URL and key come from Info.plist so a signed release can point at its own
+    /// feed; environment variables make local acceptance runs possible.
+    private func updateConfiguration(_ key: String) -> String? {
+        if let value = ProcessInfo.processInfo.environment["MEDIASTACK_" + key],
+           !value.isEmpty {
+            return value
+        }
+        return bundle.object(forInfoDictionaryKey: "MS" + key) as? String
+    }
+
+    func checkForAppUpdate(channel: UpdateChannel) async throws -> AppUpdate? {
+        guard let raw = updateConfiguration("APPCAST_URL"),
+              let url = URL(string: raw) else {
+            throw UpdateManifestError.missingPublicKey
+        }
+        return try await AppUpdateChecker(
+            feedURL: url,
+            installedVersion: appVersion,
+            channel: channel
+        ).check()
+    }
+
+    /// Downloads, verifies and plans component updates. Nothing is installed.
+    func checkComponentUpdates(channel: UpdateChannel) async throws -> UpdatePlan {
+        guard let raw = updateConfiguration("COMPONENTS_FEED_URL"),
+              let url = URL(string: raw) else {
+            throw UpdateManifestError.missingPublicKey
+        }
+        let publicKey = updateConfiguration("UPDATE_PUBLIC_KEY")
+        let (data, response) = try await URLSession.shared.data(from: url)
+        if let http = response as? HTTPURLResponse, http.statusCode != 200 {
+            throw HTTPError.status(code: http.statusCode, body: "")
+        }
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        let envelope = try decoder.decode(SignedUpdateManifest.self, from: data)
+        try UpdateSignature.verify(envelope, publicKeyBase64: publicKey)
+
+        guard let catalog = configuredCatalog else { return UpdatePlan(updates: [], blocked: [], checkedAt: Date()) }
+        var installed: [String: String] = [:]
+        for manifest in catalog.components {
+            installed[manifest.id] = version(for: manifest.componentID) ?? manifest.version
+        }
+        return UpdatePlanner(appVersion: appVersion, channel: channel).plan(
+            manifest: envelope.manifest,
+            installedVersions: installed
+        )
+    }
+
+    func install(update: ComponentUpdate, archive: URL) throws -> ManagedComponentInstallation {
+        guard let layout, let catalog = configuredCatalog,
+              let manifest = catalog.manifest(for: update.componentID) else {
+            throw MediaStackError.componentNotFound(update.id)
+        }
+        let registry = managedRegistry ?? ManagedComponentRegistry(
+            fileURL: layout.stateDirectory
+                .appendingPathComponent("updates", isDirectory: true)
+                .appendingPathComponent("installed.json")
+        )
+        let installer = ManagedComponentInstaller(layout: layout, registry: registry)
+        return try installer.install(update: update, archive: archive, manifest: manifest)
+    }
+
+    func downloadUpdate(_ update: ComponentUpdate) async throws -> URL {
+        guard let url = URL(string: update.url), let layout else {
+            throw UpdateManifestError.invalidSHA256(update.url)
+        }
+        let directory = layout.stateDirectory
+            .appendingPathComponent("updates", isDirectory: true)
+            .appendingPathComponent("downloads", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let destination = directory.appendingPathComponent(
+            "\(update.id)-\(update.version)-\(UUID().uuidString)"
+        )
+        let (temporary, response) = try await URLSession.shared.download(from: url)
+        if let http = response as? HTTPURLResponse, http.statusCode != 200 {
+            throw HTTPError.status(code: http.statusCode, body: "")
+        }
+        try FileManager.default.moveItem(at: temporary, to: destination)
+        return destination
+    }
+
+    // MARK: - Tools
 
     // MARK: - Settings
 

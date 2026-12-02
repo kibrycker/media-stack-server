@@ -320,7 +320,10 @@ actor ProcessSupervisor {
     }
 
     /// Stops everything with an overall deadline. Whatever survives gets SIGKILL.
-    func shutdown(totalDeadline: Duration = .seconds(15)) async {
+    /// Returns the components that required a forced kill so the UI can report them.
+    @discardableResult
+    func shutdown(totalDeadline: Duration = .seconds(15)) async -> [ComponentID] {
+        var forced: [ComponentID] = []
         shuttingDown = true
         for task in restartTasks.values { task.cancel() }
         restartTasks.removeAll()
@@ -333,6 +336,7 @@ actor ProcessSupervisor {
 
             let remaining = deadline - ContinuousClock.now
             if remaining <= .zero {
+                forced.append(id)
                 process.signalGroup(SIGKILL)
                 _ = await process.waitForExit(timeout: .seconds(2))
             } else {
@@ -352,6 +356,7 @@ actor ProcessSupervisor {
 
         for task in monitorTasks.values { task.cancel() }
         monitorTasks.removeAll()
+        return forced
     }
 
     func markUnavailable(_ id: ComponentID, reason: String) {

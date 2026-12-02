@@ -129,9 +129,7 @@
       "environment": {},
       "defaultPort": 9091,
       "health": {
-        "kind": "http",
-        "path": "/transmission/web/",
-        "expectedStatus": 200,
+        "kind": "tcp",
         "timeoutSeconds": 120,
         "intervalSeconds": 2
       },
@@ -306,7 +304,12 @@
       "arguments": [],
       "environment": {
         "HOST": "127.0.0.1",
-        "PORT": "{port}"
+        "PORT": "{port}",
+        "MAX_CONCURRENCY": "2",
+        "REQUEST_TIMEOUT_SECONDS": "120",
+        "SESSION_IDLE_SECONDS": "90",
+        "MAX_MEMORY_MB": "1024",
+        "QUEUE_TIMEOUT_SECONDS": "30"
       },
       "defaultPort": 8191,
       "health": {

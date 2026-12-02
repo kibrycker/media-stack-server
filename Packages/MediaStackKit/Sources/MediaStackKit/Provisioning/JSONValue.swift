@@ -149,6 +149,7 @@ struct APISchemaTemplate: Sendable {
 
     init?(_ resource: JSONValue, implementation: String) {
         guard let object = resource.objectValue,
+              object["implementation"]?.stringValue == implementation,
               let fieldsArray = object["fields"]?.arrayValue else { return nil }
         self.implementation = implementation
         self.name = implementation
