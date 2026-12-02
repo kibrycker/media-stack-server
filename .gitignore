@@ -5,3 +5,4 @@ Vendor/
 .swiftpm/
 DerivedData/
 .idea/
+build/

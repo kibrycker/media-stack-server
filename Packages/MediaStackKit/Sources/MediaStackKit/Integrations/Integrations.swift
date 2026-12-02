@@ -61,7 +61,7 @@ struct IntegrationMap: Sendable {
             IntegrationLink(
                 id: "jellyfin.libraries",
                 kind: .libraries,
-                title: "Библиотеки Jellyfin",
+                title: MSLocalization.text("Библиотеки Jellyfin", "Jellyfin libraries"),
                 source: jellyfin,
                 target: nil,
                 owner: jellyfin,
@@ -106,7 +106,10 @@ struct IntegrationMap: Sendable {
             IntegrationLink(
                 id: "prowlarr.solver",
                 kind: .indexerProxy,
-                title: "Prowlarr → решатель Cloudflare",
+                title: MSLocalization.text(
+                    "Prowlarr → решатель Cloudflare",
+                    "Prowlarr → Cloudflare solver"
+                ),
                 source: prowlarr,
                 target: solver,
                 owner: prowlarr,
@@ -160,7 +163,10 @@ struct IntegrationMap: Sendable {
             IntegrationLink(
                 id: "transmission.rpc",
                 kind: .downloadClient,
-                title: "Transmission RPC и каталог загрузок",
+                title: MSLocalization.text(
+                    "Transmission RPC и каталог загрузок",
+                    "Transmission RPC and download directory"
+                ),
                 source: transmission,
                 target: nil,
                 owner: transmission,
@@ -220,7 +226,10 @@ struct IntegrationInspector: Sendable {
             case "seerr.radarr":
                 return try await checkSeerrArr(target: .radarr)
             default:
-                return .unknown("Нет проверки для связи \(link.id)")
+                return .unknown(MSLocalization.text(
+                    "Нет проверки для связи \(link.id)",
+                    "No check exists for \(link.id)"
+                ))
             }
         } catch {
             return .broken(error.localizedDescription)
@@ -233,7 +242,10 @@ struct IntegrationInspector: Sendable {
         guard let key = try preparation.secrets.value(
             ProvisioningSecretKey.jellyfinAPIKey
         ) else {
-            return .broken("API-ключ Jellyfin отсутствует")
+            return .broken(MSLocalization.text(
+                "API-ключ Jellyfin отсутствует",
+                "Jellyfin API key is missing"
+            ))
         }
         let client = JellyfinClient(port: preparation.port(for: ComponentID("jellyfin")))
         let libraries = try await client.libraries(apiKey: key)
@@ -249,12 +261,18 @@ struct IntegrationInspector: Sendable {
             guard let library = libraries.first(where: {
                 $0["Name"]?.stringValue == name
             }) else {
-                return .broken("Библиотека \(name) отсутствует")
+                return .broken(MSLocalization.text(
+                    "Библиотека \(name) отсутствует",
+                    "Library \(name) is missing"
+                ))
             }
             let locations = library["Locations"]?.arrayValue?
                 .compactMap(\.stringValue) ?? []
             guard locations.contains(path) else {
-                return .broken("Библиотека \(name) указывает на \(locations.joined(separator: ", "))")
+                return .broken(MSLocalization.text(
+                    "Библиотека \(name) указывает на \(locations.joined(separator: ", "))",
+                    "Library \(name) points to \(locations.joined(separator: ", "))"
+                ))
             }
         }
         return .ok
@@ -264,7 +282,10 @@ struct IntegrationInspector: Sendable {
         guard let password = try preparation.secrets.value(
             ProvisioningSecretKey.transmissionPassword
         ) else {
-            return .broken("Пароль Transmission отсутствует")
+            return .broken(MSLocalization.text(
+                "Пароль Transmission отсутствует",
+                "Transmission password is missing"
+            ))
         }
         let client = TransmissionClient(
             port: preparation.port(for: ComponentID("transmission")),
@@ -278,7 +299,10 @@ struct IntegrationInspector: Sendable {
         )
         if session["download-dir"]?.stringValue != paths.downloads.path {
             return .broken(
-                "Каталог загрузок: \(session["download-dir"]?.stringValue ?? "не задан")"
+                MSLocalization.text(
+                    "Каталог загрузок: \(session["download-dir"]?.stringValue ?? "не задан")",
+                    "Download directory: \(session["download-dir"]?.stringValue ?? "not set")"
+                )
             )
         }
         return .ok
@@ -286,7 +310,10 @@ struct IntegrationInspector: Sendable {
 
     private func checkDownloadClient(_ kind: ServarrKind) async throws -> IntegrationState {
         guard let key = try preparation.secrets.value(secretKey(for: kind)) else {
-            return .broken("API-ключ \(kind.displayName) отсутствует")
+            return .broken(MSLocalization.text(
+                "API-ключ \(kind.displayName) отсутствует",
+                "\(kind.displayName) API key is missing"
+            ))
         }
         let client = ServarrClient(
             kind: kind,
@@ -297,12 +324,18 @@ struct IntegrationInspector: Sendable {
         guard let transmission = clients.first(where: {
             $0["implementation"]?.stringValue == "Transmission"
         }) else {
-            return .broken("Клиент Transmission не добавлен")
+            return .broken(MSLocalization.text(
+                "Клиент Transmission не добавлен",
+                "Transmission client is not configured"
+            ))
         }
         let port = transmission.fieldValue(named: "port")?.intValue
         let expected = preparation.port(for: ComponentID("transmission"))
         if let port, port != expected {
-            return .broken("Transmission настроен на порт \(port), ожидается \(expected)")
+            return .broken(MSLocalization.text(
+                "Transmission настроен на порт \(port), ожидается \(expected)",
+                "Transmission uses port \(port), expected \(expected)"
+            ))
         }
         return .ok
     }
@@ -311,7 +344,10 @@ struct IntegrationInspector: Sendable {
         guard let key = try preparation.secrets.value(
             ProvisioningSecretKey.prowlarrAPIKey
         ) else {
-            return .broken("API-ключ Prowlarr отсутствует")
+            return .broken(MSLocalization.text(
+                "API-ключ Prowlarr отсутствует",
+                "Prowlarr API key is missing"
+            ))
         }
         let client = ServarrClient(
             kind: .prowlarr,
@@ -322,13 +358,19 @@ struct IntegrationInspector: Sendable {
         guard let application = applications.first(where: {
             $0["name"]?.stringValue == target.displayName
         }) else {
-            return .broken("Приложение \(target.displayName) не подключено")
+            return .broken(MSLocalization.text(
+                "Приложение \(target.displayName) не подключено",
+                "\(target.displayName) is not connected"
+            ))
         }
         let baseURL = application.fieldValue(named: "baseUrl")?.stringValue ?? ""
         let expected = "http://127.0.0.1:\(preparation.port(for: ComponentID(target.rawValue)))"
         guard baseURL.hasSuffix(":\(preparation.port(for: ComponentID(target.rawValue)))")
             || baseURL == expected else {
-            return .broken("Prowlarr указывает на \(baseURL), ожидается \(expected)")
+            return .broken(MSLocalization.text(
+                "Prowlarr указывает на \(baseURL), ожидается \(expected)",
+                "Prowlarr points to \(baseURL), expected \(expected)"
+            ))
         }
         return .ok
     }
@@ -337,7 +379,10 @@ struct IntegrationInspector: Sendable {
         guard let key = try preparation.secrets.value(
             ProvisioningSecretKey.prowlarrAPIKey
         ) else {
-            return .broken("API-ключ Prowlarr отсутствует")
+            return .broken(MSLocalization.text(
+                "API-ключ Prowlarr отсутствует",
+                "Prowlarr API key is missing"
+            ))
         }
         let client = ServarrClient(
             kind: .prowlarr,
@@ -348,12 +393,18 @@ struct IntegrationInspector: Sendable {
         guard let proxy = proxies.first(where: {
             $0["implementation"]?.stringValue == "FlareSolverr"
         }) else {
-            return .broken("Прокси FlareSolverr не добавлен")
+            return .broken(MSLocalization.text(
+                "Прокси FlareSolverr не добавлен",
+                "FlareSolverr proxy is not configured"
+            ))
         }
         let host = proxy.fieldValue(named: "host")?.stringValue ?? ""
         let expected = ":\(preparation.port(for: ComponentID("solver")))"
         guard host.contains(expected) else {
-            return .broken("Прокси указывает на \(host), ожидается порт \(expected.dropFirst())")
+            return .broken(MSLocalization.text(
+                "Прокси указывает на \(host), ожидается порт \(expected.dropFirst())",
+                "Proxy points to \(host), expected port \(expected.dropFirst())"
+            ))
         }
         return .ok
     }
@@ -362,7 +413,10 @@ struct IntegrationInspector: Sendable {
         guard let key = try preparation.secrets.value(
             ProvisioningSecretKey.bazarrAPIKey
         ) else {
-            return .broken("API-ключ Bazarr отсутствует")
+            return .broken(MSLocalization.text(
+                "API-ключ Bazarr отсутствует",
+                "Bazarr API key is missing"
+            ))
         }
         let client = BazarrClient(
             port: preparation.port(for: ComponentID("bazarr")),
@@ -372,12 +426,18 @@ struct IntegrationInspector: Sendable {
         let section = target == .sonarr ? "sonarr" : "radarr"
         let enabled = settings["general"]?["use_\(section)"]?.boolValue ?? false
         guard enabled else {
-            return .broken("Интеграция с \(target.displayName) отключена")
+            return .broken(MSLocalization.text(
+                "Интеграция с \(target.displayName) отключена",
+                "Integration with \(target.displayName) is disabled"
+            ))
         }
         let port = settings[section]?["port"]?.intValue
         let expected = preparation.port(for: ComponentID(target.rawValue))
         if let port, port != expected {
-            return .broken("Bazarr настроен на порт \(port), ожидается \(expected)")
+            return .broken(MSLocalization.text(
+                "Bazarr настроен на порт \(port), ожидается \(expected)",
+                "Bazarr uses port \(port), expected \(expected)"
+            ))
         }
         let issues = try await client.health(apiKey: key)
         if let issue = issues.first?["issue"]?.stringValue {
@@ -392,20 +452,32 @@ struct IntegrationInspector: Sendable {
             dataDirectory: preparation.layout.dataDirectory(ComponentID("seerr"))
         )
         guard client.apiKey() != nil else {
-            return .broken("Seerr не создал API-ключ")
+            return .broken(MSLocalization.text(
+                "Seerr не создал API-ключ",
+                "Seerr did not create an API key"
+            ))
         }
         let settings = try client.jellyfinSettings() ?? .null
         let host = settings["ip"]?.stringValue ?? ""
         guard !host.isEmpty else {
-            return .broken("Jellyfin не подключён")
+            return .broken(MSLocalization.text(
+                "Jellyfin не подключён",
+                "Jellyfin is not connected"
+            ))
         }
         let port = settings["port"]?.intValue
         let expected = preparation.port(for: ComponentID("jellyfin"))
         if let port, port != expected {
-            return .broken("Seerr настроен на порт \(port), ожидается \(expected)")
+            return .broken(MSLocalization.text(
+                "Seerr настроен на порт \(port), ожидается \(expected)",
+                "Seerr is set to port \(port), expected \(expected)"
+            ))
         }
         guard settings["apiKey"]?.stringValue?.isEmpty == false else {
-            return .broken("Seerr не получил API-ключ Jellyfin")
+            return .broken(MSLocalization.text(
+                "Seerr не получил API-ключ Jellyfin",
+                "Seerr did not receive the Jellyfin API key"
+            ))
         }
         return .ok
     }
@@ -416,7 +488,10 @@ struct IntegrationInspector: Sendable {
             dataDirectory: preparation.layout.dataDirectory(ComponentID("seerr"))
         )
         guard let apiKey = client.apiKey() else {
-            return .broken("Seerr не создал API-ключ")
+            return .broken(MSLocalization.text(
+                "Seerr не создал API-ключ",
+                "Seerr did not create an API key"
+            ))
         }
         let servers = try await client.arrServers(kind: target, apiKey: apiKey)
         let expected = preparation.port(for: ComponentID(target.rawValue))
@@ -424,11 +499,17 @@ struct IntegrationInspector: Sendable {
             $0["port"]?.intValue == expected
         }) else {
             return .broken(
-                "\(target.displayName) не подключён на порту \(expected)"
+                MSLocalization.text(
+                    "\(target.displayName) не подключён на порту \(expected)",
+                    "\(target.displayName) is not connected on port \(expected)"
+                )
             )
         }
         if server["apiKey"]?.stringValue?.isEmpty == true {
-            return .broken("Ключ \(target.displayName) в Seerr пуст")
+            return .broken(MSLocalization.text(
+                "Ключ \(target.displayName) в Seerr пуст",
+                "\(target.displayName) key in Seerr is empty"
+            ))
         }
         return .ok
     }

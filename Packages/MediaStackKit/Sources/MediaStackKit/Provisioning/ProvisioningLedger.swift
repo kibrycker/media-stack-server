@@ -94,9 +94,15 @@ enum ProvisioningError: Error, Equatable, Sendable, LocalizedError {
     var errorDescription: String? {
         switch self {
         case let .unsupportedSchema(version):
-            return "Версия журнала провижининга \(version) не поддерживается."
+            return MSLocalization.text(
+                "Версия журнала провижининга \(version) не поддерживается.",
+                "Provisioning journal version \(version) is not supported."
+            )
         case let .unknownComponent(id):
-            return "Компонент \(id) отсутствует в каталоге."
+            return MSLocalization.text(
+                "Компонент \(id) отсутствует в каталоге.",
+                "Component \(id) is missing from the catalog."
+            )
         }
     }
 }

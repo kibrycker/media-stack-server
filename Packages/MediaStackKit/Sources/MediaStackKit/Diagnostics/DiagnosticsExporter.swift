@@ -85,7 +85,10 @@ enum DiagnosticsError: Error, Sendable, LocalizedError {
     var errorDescription: String? {
         switch self {
         case let .zipFailed(status):
-            return "Не удалось создать архив диагностики (ditto, код \(status))."
+            return MSLocalization.text(
+                "Не удалось создать архив диагностики (ditto, код \(status)).",
+                "Failed to create the diagnostics archive (ditto, code \(status))."
+            )
         }
     }
 }

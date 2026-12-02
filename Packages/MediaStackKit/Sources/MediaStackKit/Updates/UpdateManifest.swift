@@ -103,15 +103,30 @@ enum UpdateManifestError: Error, Equatable, Sendable, LocalizedError {
     var errorDescription: String? {
         switch self {
         case let .unsupportedSchema(version):
-            return "Версия схемы манифеста обновлений \(version) не поддерживается."
+            return MSLocalization.text(
+                "Версия схемы манифеста обновлений \(version) не поддерживается.",
+                "Update manifest schema version \(version) is not supported."
+            )
         case .invalidSignature:
-            return "Подпись манифеста обновлений недействительна."
+            return MSLocalization.text(
+                "Подпись манифеста обновлений недействительна.",
+                "The update manifest signature is invalid."
+            )
         case .missingPublicKey:
-            return "Публичный ключ обновлений не настроен."
+            return MSLocalization.text(
+                "Публичный ключ обновлений не настроен.",
+                "The update public key is not configured."
+            )
         case let .invalidSHA256(value):
-            return "Некорректная контрольная сумма обновления: \(value)"
+            return MSLocalization.text(
+                "Некорректная контрольная сумма обновления: \(value)",
+                "Invalid update checksum: \(value)"
+            )
         case let .invalidVersion(value):
-            return "Некорректная версия обновления: \(value)"
+            return MSLocalization.text(
+                "Некорректная версия обновления: \(value)",
+                "Invalid update version: \(value)"
+            )
         }
     }
 }
@@ -325,23 +340,36 @@ struct UpdatePlanner: Sendable {
                let app,
                app < minimum {
                 reasons.append(
-                    "Требуется приложение \(minimum) или новее (установлено \(appVersion))."
+                    MSLocalization.text(
+                        "Требуется приложение \(minimum) или новее (установлено \(appVersion)).",
+                        "App \(minimum) or newer is required (installed \(appVersion))."
+                    )
                 )
             }
             for (dependency, expression) in candidate.requires.sorted(by: { $0.key < $1.key }) {
                 guard let range = VersionRange(expression) else {
-                    reasons.append("Некорректное ограничение \(dependency) \(expression).")
+                    reasons.append(MSLocalization.text(
+                        "Некорректное ограничение \(dependency) \(expression).",
+                        "Invalid constraint \(dependency) \(expression)."
+                    ))
                     continue
                 }
                 guard let target = targetVersions[dependency],
                       let version = SemanticVersion(target) else {
-                    reasons.append("Не указана версия зависимого компонента \(dependency).")
+                    reasons.append(MSLocalization.text(
+                        "Не указана версия зависимого компонента \(dependency).",
+                        "The version of dependency \(dependency) is not specified."
+                    ))
                     continue
                 }
                 if !range.allows(version) {
                     reasons.append(
+                        MSLocalization.text(
                         "\(dependency) \(target) не подходит под \(expression); "
-                            + "обновите компоненты вместе."
+                            + "обновите компоненты вместе.",
+                        "\(dependency) \(target) does not satisfy \(expression); "
+                            + "update the components together."
+                    )
                     )
                 }
             }
@@ -373,7 +401,10 @@ struct UpdatePlanner: Sendable {
             blocked.append(
                 BlockedUpdate(
                     update: candidate,
-                    reasons: ["Зависимости не будут обновлены в этом плане."]
+                    reasons: [MSLocalization.text(
+                        "Зависимости не будут обновлены в этом плане.",
+                        "Dependencies will not be updated by this plan."
+                    )]
                 )
             )
         }

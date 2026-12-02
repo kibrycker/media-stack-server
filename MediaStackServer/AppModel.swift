@@ -95,6 +95,7 @@ final class AppModel {
     var manualChallengeURL = ""
 
     @ObservationIgnored private var pollTask: Task<Void, Never>?
+    @ObservationIgnored private var updateTask: Task<Void, Never>?
     @ObservationIgnored private var logTask: Task<Void, Never>?
     @ObservationIgnored private var follower: LogFollower?
     @ObservationIgnored private var followedComponent: ComponentID?
@@ -103,7 +104,7 @@ final class AppModel {
     init(bundle: Bundle = .main) {
         let url = bundle.url(forResource: "components.lock", withExtension: "json")
         manifestURL = url
-        state = Self.loadCatalog(from: url)
+        state = Self.loadCatalog(from: url, localization: localization)
     }
 
     var catalog: ComponentCatalog? {
@@ -132,8 +133,23 @@ final class AppModel {
             || (plist.map { !$0.isEmpty } ?? false)
     }
 
+    var canUseSparkleUpdater: Bool { AppUpdater.shared.isAvailable }
+
+    /// Opens Sparkle's standard updater UI, which asks for confirmation before
+    /// downloading and installing the application update.
+    func checkForAppUpdateWithSparkle() {
+        AppUpdater.shared.checkForUpdates()
+    }
+
+    var isComponentFeedConfigured: Bool {
+        let environment = ProcessInfo.processInfo.environment
+        let plist = Bundle.main.object(forInfoDictionaryKey: "MSCOMPONENTS_FEED_URL") as? String
+        return (environment["MEDIASTACK_COMPONENTS_FEED_URL"].map { !$0.isEmpty } ?? false)
+            || (plist.map { !$0.isEmpty } ?? false)
+    }
+
     func reloadCatalog() {
-        state = Self.loadCatalog(from: manifestURL)
+        state = Self.loadCatalog(from: manifestURL, localization: localization)
         configured = false
         configure()
     }
@@ -172,6 +188,7 @@ final class AppModel {
         updateJournal = runtime.updateJournalEntries()
         backups = (try? runtime.listBackups()) ?? []
         startPolling()
+        startUpdateScheduling()
         Task {
             await refreshStatuses()
             if !onboarding.isCompleted {
@@ -188,6 +205,62 @@ final class AppModel {
                 await self.refreshStatuses()
                 try? await Task.sleep(for: .milliseconds(1500))
             }
+        }
+    }
+
+    /// Checks for updates shortly after launch and then every six hours.
+    /// App updates are only announced; component updates listed in
+    /// `autoUpdateComponents` are applied with the usual backup, health check
+    /// and rollback flow.
+    private func startUpdateScheduling() {
+        updateTask?.cancel()
+        updateTask = Task { [weak self] in
+            guard let self else { return }
+            try? await Task.sleep(for: .seconds(3))
+            guard !Task.isCancelled else { return }
+            await self.runScheduledUpdatePass(announce: true)
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(6 * 60 * 60))
+                guard !Task.isCancelled else { return }
+                await self.runScheduledUpdatePass(announce: false)
+            }
+        }
+    }
+
+    private func runScheduledUpdatePass(announce: Bool) async {
+        // Do not compete with the first-run provisioning sequence.
+        guard onboarding.isCompleted, settingsDraft.updates.checkAutomatically else { return }
+        await checkUpdates(announce: announce)
+        await applyAutomaticUpdates(announce: announce)
+    }
+
+    private func applyAutomaticUpdates(announce: Bool) async {
+        let configured = Set(settingsDraft.updates.autoUpdateComponents)
+        guard !configured.isEmpty, let plan = updatePlan else { return }
+        let candidates = plan.updates.filter { configured.contains($0.id) }
+        guard !candidates.isEmpty else { return }
+        var applied: [String] = []
+        var failed: [String] = []
+        for update in candidates {
+            let entry = await performInstall(update, announce: false)
+            switch entry?.result {
+            case .success: applied.append(update.id)
+            case .rolledBack, .failed, .skipped: failed.append(update.id)
+            case nil: failed.append(update.id)
+            }
+        }
+        guard announce else { return }
+        if !applied.isEmpty {
+            notice = Notice(
+                kind: .success,
+                text: localization.format(.updatesAutoApplied, applied.joined(separator: ", "))
+            )
+        }
+        if !failed.isEmpty {
+            notice = Notice(
+                kind: .error,
+                text: localization.format(.updatesAutoFailed, failed.joined(separator: ", "))
+            )
         }
     }
 
@@ -534,32 +607,58 @@ final class AppModel {
 
     // MARK: - Updates and backups
 
-    func checkUpdates() async {
+    func checkUpdates(announce: Bool = false) async {
         guard !checkingUpdates else { return }
         checkingUpdates = true
         updateError = nil
         defer { checkingUpdates = false }
 
-        do {
-            appUpdate = try await runtime.checkForAppUpdate(
-                channel: settingsDraft.updates.channel
-            )
-        } catch {
-            updateError = error.localizedDescription
+        if isUpdateFeedConfigured {
+            do {
+                appUpdate = try await runtime.checkForAppUpdate(
+                    channel: settingsDraft.updates.channel
+                )
+            } catch {
+                updateError = error.localizedDescription
+            }
         }
-        do {
-            updatePlan = try await runtime.checkComponentUpdates(
-                channel: settingsDraft.updates.channel
-            )
-        } catch {
-            if updateError == nil { updateError = error.localizedDescription }
+        if isComponentFeedConfigured {
+            do {
+                updatePlan = try await runtime.checkComponentUpdates(
+                    channel: settingsDraft.updates.channel
+                )
+            } catch {
+                if updateError == nil { updateError = error.localizedDescription }
+            }
         }
         updateJournal = runtime.updateJournalEntries()
+
+        guard announce else { return }
+        if let update = appUpdate {
+            notice = Notice(
+                kind: .info,
+                text: localization.format(.updatesNoticeApp, update.item.displayVersion)
+            )
+        } else if let plan = updatePlan, !plan.updates.isEmpty {
+            let ids = plan.updates.map(\.id).joined(separator: ", ")
+            notice = Notice(
+                kind: .info,
+                text: localization.format(.updatesNoticeAvailable, ids)
+            )
+        }
     }
 
     func install(_ planned: PlannedUpdate) async {
+        _ = await performInstall(planned, announce: true)
+    }
+
+    @discardableResult
+    private func performInstall(
+        _ planned: PlannedUpdate,
+        announce: Bool
+    ) async -> UpdateJournalEntry? {
         guard !updatingComponents.contains(planned.id),
-              let journal = runtime.updateJournal() else { return }
+              let journal = runtime.updateJournal() else { return nil }
         updatingComponents.insert(planned.id)
         defer { updatingComponents.remove(planned.id) }
         let coordinator = UpdateCoordinator(
@@ -569,17 +668,22 @@ final class AppModel {
         let entry = await coordinator.apply(planned)
         updateJournal = runtime.updateJournalEntries()
         await refreshStatuses()
-        switch entry.result {
-        case .success:
-            notice = Notice(kind: .success, text: entry.message ?? planned.id)
-        case .rolledBack:
-            notice = Notice(kind: .error, text: entry.message ?? planned.id)
-        case .failed, .skipped:
-            notice = Notice(kind: .error, text: entry.message ?? planned.id)
+        if announce {
+            switch entry.result {
+            case .success:
+                notice = Notice(kind: .success, text: entry.message ?? planned.id)
+            case .rolledBack:
+                notice = Notice(kind: .error, text: entry.message ?? planned.id)
+            case .failed, .skipped:
+                notice = Notice(kind: .error, text: entry.message ?? planned.id)
+            }
         }
-        updatePlan = try? await runtime.checkComponentUpdates(
-            channel: settingsDraft.updates.channel
-        )
+        if isComponentFeedConfigured {
+            updatePlan = try? await runtime.checkComponentUpdates(
+                channel: settingsDraft.updates.channel
+            )
+        }
+        return entry
     }
 
     func createBackup() async {
@@ -611,7 +715,7 @@ final class AppModel {
 
     func submitManualChallenge(_ result: ManualChallengeResult) async {
         guard let port = runtime.port(for: ComponentID("solver")) else {
-            notice = Notice(kind: .error, text: "Solver is missing")
+            notice = Notice(kind: .error, text: localization[.solverMissing])
             return
         }
         do {
@@ -629,11 +733,11 @@ final class AppModel {
 
     // MARK: - Catalog loading
 
-    private static func loadCatalog(from url: URL?) -> CatalogState {
+    private static func loadCatalog(from url: URL?, localization: Localization) -> CatalogState {
         guard let url else {
             return .failed(
                 CatalogIssueList(issues: [
-                    CatalogIssue(message: "В бандле отсутствует components.lock.json")
+                    CatalogIssue(message: localization[.catalogMissingFile])
                 ])
             )
         }
@@ -644,7 +748,7 @@ final class AppModel {
         } catch {
             return .failed(
                 CatalogIssueList(issues: [
-                    CatalogIssue(message: "Не удалось загрузить каталог: \(error)")
+                    CatalogIssue(message: localization.format(.catalogLoadFailed, error.localizedDescription))
                 ])
             )
         }

@@ -289,7 +289,7 @@ final class ApplicationRuntime {
     }
 
     func createBackup(ids: [ComponentID]) throws -> BackupRecord {
-        guard let manager = backupManager(), let catalog = configuredCatalog else {
+        guard let manager = backupManager(), configuredCatalog != nil else {
             throw MediaStackError.notRunning("backup")
         }
         let components = ids.compactMap { id -> (ComponentID, String)? in
@@ -536,7 +536,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         terminationInProgress = true
 
         Task { @MainActor in
-            await ApplicationRuntime.shared.shutdown()
+            let forced = await ApplicationRuntime.shared.shutdown()
+            if !forced.isEmpty {
+                let localization = Localization()
+                let alert = NSAlert()
+                alert.alertStyle = .warning
+                alert.messageText = localization[.quitForcedTitle]
+                alert.informativeText = localization.format(
+                    .quitForcedBody,
+                    forced.map(\.rawValue).sorted().joined(separator: ", ")
+                )
+                alert.runModal()
+            }
             NSApp.reply(toApplicationShouldTerminate: true)
         }
         return .terminateLater

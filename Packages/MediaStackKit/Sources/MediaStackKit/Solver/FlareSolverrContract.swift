@@ -166,23 +166,50 @@ enum SolverError: Error, Equatable, Sendable, LocalizedError {
     var errorDescription: String? {
         switch self {
         case let .notLoopback(url):
-            return "Решатель должен работать только на loopback-адресе, получен \(url)."
+            return MSLocalization.text(
+                "Решатель должен работать только на loopback-адресе, получен \(url).",
+                "The solver must listen on a loopback address only, got \(url)."
+            )
         case let .unsupportedCommand(command):
-            return "Решатель не поддерживает команду «\(command)»."
+            return MSLocalization.text(
+                "Решатель не поддерживает команду «\(command)».",
+                "The solver does not support the “\(command)” command."
+            )
         case let .invalidURL(url):
-            return "Некорректный URL для решения challenge: \(url)"
+            return MSLocalization.text(
+                "Некорректный URL для решения challenge: \(url)",
+                "Invalid URL for challenge solving: \(url)"
+            )
         case let .unavailable(message):
-            return "Решатель недоступен: \(message)"
+            return MSLocalization.text(
+                "Решатель недоступен: \(message)",
+                "The solver is unavailable: \(message)"
+            )
         case let .timedOut(seconds):
-            return "Challenge не решён за \(Int(seconds)) с."
+            return MSLocalization.text(
+                "Challenge не решён за \(Int(seconds)) с.",
+                "The challenge was not solved within \(Int(seconds)) s."
+            )
         case .overloaded:
-            return "Решатель занят: превышен лимит одновременных запросов."
+            return MSLocalization.text(
+                "Решатель занят: превышен лимит одновременных запросов.",
+                "The solver is busy: the concurrency limit was exceeded."
+            )
         case let .upstream(status, message):
-            return "Решатель вернул ошибку HTTP \(status): \(message)"
+            return MSLocalization.text(
+                "Решатель вернул ошибку HTTP \(status): \(message)",
+                "The solver returned HTTP \(status): \(message)"
+            )
         case let .challengeFailed(message):
-            return "Cloudflare не пройден: \(message)"
+            return MSLocalization.text(
+                "Cloudflare не пройден: \(message)",
+                "Cloudflare was not passed: \(message)"
+            )
         case let .invalidResponse(message):
-            return "Некорректный ответ решателя: \(message)"
+            return MSLocalization.text(
+                "Некорректный ответ решателя: \(message)",
+                "Invalid solver response: \(message)"
+            )
         }
     }
 }

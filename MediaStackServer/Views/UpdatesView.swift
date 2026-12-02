@@ -91,19 +91,31 @@ struct UpdatesView: View {
                             .font(.caption)
                             .foregroundStyle(.secondary)
                         if let minimum = update.item.minimumSystemVersion {
-                            Text("macOS \(minimum)+")
+                            Text(model.localization.format(.updatesMinimumSystem, minimum))
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
                     }
                     Spacer()
-                    Button(model.localization[.actionOpenPage]) {
-                        NSWorkspace.shared.open(update.item.downloadURL)
-                    }
-                    if let notes = update.item.releaseNotesURL {
-                        Button(model.localization[.actionShowLog]) {
-                            NSWorkspace.shared.open(notes)
+                    VStack(alignment: .trailing, spacing: 6) {
+                        if model.canUseSparkleUpdater {
+                            Button(model.localization[.updatesInstall]) {
+                                model.checkForAppUpdateWithSparkle()
+                            }
+                            .buttonStyle(.borderedProminent)
                         }
+                        HStack(spacing: 8) {
+                            Button(model.localization[.actionOpenPage]) {
+                                NSWorkspace.shared.open(update.item.downloadURL)
+                            }
+                            if let notes = update.item.releaseNotesURL {
+                                Button(model.localization[.actionShowLog]) {
+                                    NSWorkspace.shared.open(notes)
+                                }
+                            }
+                        }
+                        .buttonStyle(.link)
+                        .font(.caption)
                     }
                 }
             } else {
@@ -225,9 +237,19 @@ struct UpdatesView: View {
                                 }
                             }
                             Spacer()
-                            Text(entry.startedAt.formatted(date: .abbreviated, time: .shortened))
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
+                            VStack(alignment: .trailing, spacing: 4) {
+                                Text(entry.startedAt.formatted(date: .abbreviated, time: .shortened))
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                if let path = entry.logPath,
+                                   entry.result != .success {
+                                    Button(model.localization[.updatesOpenLog]) {
+                                        NSWorkspace.shared.open(URL(fileURLWithPath: path))
+                                    }
+                                    .buttonStyle(.link)
+                                    .font(.caption)
+                                }
+                            }
                         }
                         .padding(10)
                         .background(.background, in: RoundedRectangle(cornerRadius: 8))

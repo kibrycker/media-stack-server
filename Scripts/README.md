@@ -117,3 +117,55 @@ not silently accept new content.
    confirm the upstream release, then update the pin deliberately.
 3. Run `Scripts/generate-notice.sh` and `Scripts/verify-vendor.sh`.
 4. Run the package tests: `cd Packages/MediaStackKit && swift test`.
+
+## Release
+
+```sh
+Scripts/release.sh
+```
+
+One run regenerates `NOTICE`, verifies the vendor tree, builds the arm64 app,
+stages every component/runtime/tool, verifies the bundle, signs nested code,
+notarizes the app, builds a drag-to-Applications DMG, notarizes the DMG and
+writes `build/release/acceptance.md`.
+
+Useful switches for local smoke runs:
+
+| Variable | Effect |
+|---|---|
+| `MS_SKIP_VENDOR_VERIFY=1` | skip the archive/vendor audit |
+| `MS_SKIP_SIGN=1` | leave the app and DMG unsigned |
+| `MS_SKIP_NOTARIZE=1` | skip notary submission and Gatekeeper checks |
+| `MS_SKIP_DMG=1` | stop after the signed `.app` |
+| `MS_CLEAN=1` | remove DerivedData before building |
+| `MS_SIGN_IDENTITY="Developer ID Application: ..."` | explicit signing identity |
+| `MS_SIGN_ADHOC=1` | ad-hoc signature when no Developer ID exists |
+| `MS_NOTARY_PROFILE=...` | `notarytool` keychain profile |
+| `MS_APPCAST_URL=...` | Sparkle appcast baked into `Info.plist` |
+| `MS_UPDATE_PUBLIC_KEY=...` | Sparkle EdDSA public key baked into `Info.plist` |
+| `MS_COMPONENTS_FEED_URL=...` | signed component update manifest URL |
+
+Signing and notarization need a Developer ID Application certificate. The
+release script stops with a clear error when none is available; `MS_SIGN_ADHOC=1`
+is only meant for local verification of the signing order.
+
+Verification without a Developer ID:
+
+```sh
+MS_SIGN_ADHOC=1 MS_SIGN_TIMESTAMP=none Scripts/sign.sh build/release/MediaStackServer.app
+Scripts/verify-bundle.sh build/release/MediaStackServer.app
+```
+
+`verify-bundle.sh` checks every Mach-O slice, Homebrew paths, symlink integrity
+and the `codesign --verify --deep --strict` seal. It tolerates universal
+third-party libraries as long as they contain an arm64 slice; the main
+executable and every apphost must be arm64-only.
+
+## Application updates
+
+The app embeds Sparkle 2 and reads `SUFeedURL`/`SUPublicEDKey` from `Info.plist`.
+Pass `MS_APPCAST_URL` and `MS_UPDATE_PUBLIC_KEY` to `Scripts/release.sh` for a
+real release. The Sparkle private key stays in the login keychain; use
+Sparkle's `generate_keys`/`sign_update` tools to create it and to sign the DMG
+referenced by the appcast. Component updates use the separate signed JSON
+manifest (`MS_COMPONENTS_FEED_URL`) and never touch the app bundle.

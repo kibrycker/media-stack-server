@@ -53,7 +53,10 @@ struct JellyfinClient: Sendable {
             }
             try await Task.sleep(for: .milliseconds(500))
         }
-        throw lastError ?? HTTPError.transport("Jellyfin API не стал доступен за \(Int(timeout)) с")
+        throw lastError ?? HTTPError.transport(MSLocalization.text(
+            "Jellyfin API не стал доступен за \(Int(timeout)) с",
+            "The Jellyfin API did not become available within \(Int(timeout)) s"
+        ))
     }
 
     /// Completes the wizard only when it has not been completed before.
@@ -61,7 +64,7 @@ struct JellyfinClient: Sendable {
     func ensureWizard(
         adminName: String,
         password: String,
-        serverName: String = "Медиа-сервер"
+        serverName: String = MSLocalization.text("Медиа-сервер", "MediaStack")
     ) async throws -> Bool {
         try await waitUntilAPIReady()
         let info = try await publicInfo()
@@ -116,7 +119,10 @@ struct JellyfinClient: Sendable {
         }
         let json = try result.json()
         guard let token = json["AccessToken"]?.stringValue, !token.isEmpty else {
-            throw HTTPError.decoding("Jellyfin не вернул AccessToken")
+            throw HTTPError.decoding(MSLocalization.text(
+                "Jellyfin не вернул AccessToken",
+                "Jellyfin did not return an AccessToken"
+            ))
         }
         return token
     }
@@ -155,7 +161,10 @@ struct JellyfinClient: Sendable {
         guard let key = (refreshed["Items"]?.arrayValue ?? [])
             .first(where: { $0["AppName"]?.stringValue == appName })?["AccessToken"]?.stringValue,
             !key.isEmpty else {
-            throw HTTPError.decoding("Созданный ключ Jellyfin не найден")
+            throw HTTPError.decoding(MSLocalization.text(
+                    "Созданный ключ Jellyfin не найден",
+                    "The created Jellyfin key was not found"
+                ))
         }
         return key
     }

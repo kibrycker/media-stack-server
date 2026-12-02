@@ -27,11 +27,20 @@ enum AppcastError: Error, Equatable, Sendable, LocalizedError {
     var errorDescription: String? {
         switch self {
         case let .malformedXML(message):
-            return "Не удалось разобрать appcast: \(message)"
+            return MSLocalization.text(
+                "Не удалось разобрать appcast: \(message)",
+                "Failed to parse the appcast: \(message)"
+            )
         case let .missingChannelItem(version):
-            return "В appcast нет сборки \(version)."
+            return MSLocalization.text(
+                "В appcast нет сборки \(version).",
+                "The appcast has no build \(version)."
+            )
         case .empty:
-            return "Appcast не содержит ни одной сборки."
+            return MSLocalization.text(
+                "Appcast не содержит ни одной сборки.",
+                "The appcast contains no builds."
+            )
         }
     }
 }

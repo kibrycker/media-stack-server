@@ -21,37 +21,85 @@ enum MediaStackError: Error, Equatable, Sendable, LocalizedError {
     var errorDescription: String? {
         switch self {
         case let .componentNotFound(id):
-            return "Компонент «\(id)» не найден в каталоге."
+            return MSLocalization.text(
+                "Компонент «\(id)» не найден в каталоге.",
+                "Component “\(id)” was not found in the catalog."
+            )
         case let .componentUnavailable(id, reason):
-            return "Компонент «\(id)» недоступен: \(reason)"
+            return MSLocalization.text(
+                "Компонент «\(id)» недоступен: \(reason)",
+                "Component “\(id)” is unavailable: \(reason)"
+            )
         case let .alreadyRunning(id):
-            return "Компонент «\(id)» уже работает."
+            return MSLocalization.text(
+                "Компонент «\(id)» уже работает.",
+                "Component “\(id)” is already running."
+            )
         case let .notRunning(id):
-            return "Компонент «\(id)» не запущен."
+            return MSLocalization.text(
+                "Компонент «\(id)» не запущен.",
+                "Component “\(id)” is not running."
+            )
         case let .dependencyNotRunning(id, dependency):
-            return "Нельзя запустить «\(id)»: сначала должен работать «\(dependency)»."
+            return MSLocalization.text(
+                "Нельзя запустить «\(id)»: сначала должен работать «\(dependency)».",
+                "Cannot start “\(id)” until “\(dependency)” is running."
+            )
         case let .portInUse(id, port):
-            return "Порт \(port), назначенный компоненту «\(id)», уже занят."
+            return MSLocalization.text(
+                "Порт \(port), назначенный компоненту «\(id)», уже занят.",
+                "Port \(port) assigned to “\(id)” is already in use."
+            )
         case let .invalidPort(port):
-            return "Порт \(port) вне допустимого диапазона 1...65535."
+            return MSLocalization.text(
+                "Порт \(port) вне допустимого диапазона 1...65535.",
+                "Port \(port) is outside the valid range 1...65535."
+            )
         case let .executableMissing(path):
-            return "Исполняемый файл не найден: \(path)"
+            return MSLocalization.text(
+                "Исполняемый файл не найден: \(path)",
+                "Executable not found: \(path)"
+            )
         case let .executableNotRunnable(path):
-            return "Файл не является исполняемым: \(path)"
+            return MSLocalization.text(
+                "Файл не является исполняемым: \(path)",
+                "File is not executable: \(path)"
+            )
         case let .spawnFailed(id, code, message):
-            return "Не удалось запустить «\(id)» (код \(code)): \(message)"
+            return MSLocalization.text(
+                "Не удалось запустить «\(id)» (код \(code)): \(message)",
+                "Failed to start “\(id)” (code \(code)): \(message)"
+            )
         case let .healthCheckTimedOut(id, seconds):
-            return "Компонент «\(id)» не стал готов за \(Int(seconds)) с."
+            return MSLocalization.text(
+                "Компонент «\(id)» не стал готов за \(Int(seconds)) с.",
+                "Component “\(id)” did not become ready within \(Int(seconds)) s."
+            )
         case let .stopTimedOut(id):
-            return "Компонент «\(id)» не завершился за отведённое время."
+            return MSLocalization.text(
+                "Компонент «\(id)» не завершился за отведённое время.",
+                "Component “\(id)” did not stop within the deadline."
+            )
         case let .permissionDenied(path):
-            return "Нет прав на запись в каталог: \(path)"
+            return MSLocalization.text(
+                "Нет прав на запись в каталог: \(path)",
+                "No permission to write to \(path)"
+            )
         case let .invalidSettings(issues):
-            return "Некорректные настройки: " + issues.joined(separator: "; ")
+            return MSLocalization.text(
+                "Некорректные настройки: ",
+                "Invalid settings: "
+            ) + issues.joined(separator: "; ")
         case let .catalogInvalid(issues):
-            return "Каталог компонентов некорректен: " + issues.joined(separator: "; ")
+            return MSLocalization.text(
+                "Каталог компонентов некорректен: ",
+                "Component catalog is invalid: "
+            ) + issues.joined(separator: "; ")
         case let .keychain(status):
-            return "Ошибка Keychain (код \(status))."
+            return MSLocalization.text(
+                "Ошибка Keychain (код \(status)).",
+                "Keychain error (status \(status))."
+            )
         }
     }
 }

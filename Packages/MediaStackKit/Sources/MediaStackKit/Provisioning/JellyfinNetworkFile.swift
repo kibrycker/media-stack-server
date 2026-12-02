@@ -78,9 +78,15 @@ enum JellyfinNetworkFileError: Error, LocalizedError {
     var errorDescription: String? {
         switch self {
         case let .unreadable(path):
-            return "Не удалось прочитать network.xml Jellyfin: \(path)"
+            return MSLocalization.text(
+                "Не удалось прочитать network.xml Jellyfin: \(path)",
+                "Failed to read Jellyfin network.xml: \(path)"
+            )
         case let .writeFailed(path):
-            return "Не удалось записать network.xml Jellyfin: \(path)"
+            return MSLocalization.text(
+                "Не удалось записать network.xml Jellyfin: \(path)",
+                "Failed to write Jellyfin network.xml: \(path)"
+            )
         }
     }
 }

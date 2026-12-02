@@ -136,7 +136,13 @@ actor ProvisioningEngine {
         isReady: @Sendable (ComponentID) async -> Bool = { _ in true }
     ) async -> ProvisioningOutcome {
         guard catalog.contains(id) else {
-            return .failed(step: "catalog", message: "Компонент \(id.rawValue) отсутствует в каталоге")
+            return .failed(
+                step: "catalog",
+                message: MSLocalization.text(
+                    "Компонент \(id.rawValue) отсутствует в каталоге",
+                    "Component \(id.rawValue) is missing from the catalog"
+                )
+            )
         }
 
         let plan = steps[id] ?? []
@@ -149,7 +155,10 @@ actor ProvisioningEngine {
         }
 
         guard await isReady(id) else {
-            return .skipped(reason: "компонент не прошёл проверку готовности")
+            return .skipped(reason: MSLocalization.text(
+                    "компонент не прошёл проверку готовности",
+                    "the component did not pass its readiness check"
+                ))
         }
 
         var progress = ledger.components[id.rawValue] ?? ProvisioningProgress()
@@ -180,7 +189,10 @@ actor ProvisioningEngine {
             do {
                 try store.save(ledger)
             } catch {
-                progress.lastError = "Не удалось сохранить журнал: \(error.localizedDescription)"
+                progress.lastError = MSLocalization.text(
+                    "Не удалось сохранить журнал: \(error.localizedDescription)",
+                    "Failed to save the journal: \(error.localizedDescription)"
+                )
                 ledger.components[id.rawValue] = progress
                 return .failed(step: step.id, message: progress.lastError ?? "")
             }
@@ -211,15 +223,24 @@ actor ProvisioningEngine {
                     // and is still incomplete from an earlier run.
                     return progress(for: dependency).isComplete
                         ? nil
-                        : "зависимость \(dependency.rawValue) не настроена"
+                        : MSLocalization.text(
+                            "зависимость \(dependency.rawValue) не настроена",
+                            "dependency \(dependency.rawValue) is not configured"
+                        )
                 }
                 switch outcome {
                 case .completed:
                     return nil
                 case let .skipped(reason):
-                    return "зависимость \(dependency.rawValue): \(reason)"
+                    return MSLocalization.text(
+                        "зависимость \(dependency.rawValue): \(reason)",
+                        "dependency \(dependency.rawValue): \(reason)"
+                    )
                 case let .failed(step, _):
-                    return "зависимость \(dependency.rawValue) не настроена (\(step))"
+                    return MSLocalization.text(
+                        "зависимость \(dependency.rawValue) не настроена (\(step))",
+                        "dependency \(dependency.rawValue) is not configured (\(step))"
+                    )
                 }
             }
 

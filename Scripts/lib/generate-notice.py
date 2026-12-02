@@ -29,6 +29,13 @@ RUNTIMES = [
         "Runtime for Seerr.",
     ),
     (
+        "Sparkle 2.10.1",
+        "MIT",
+        "https://github.com/sparkle-project/Sparkle",
+        "Application update framework. The embedded framework and its helper "
+        "apps are signed with the app's Developer ID.",
+    ),
+    (
         "Playwright 1.64 / Chromium 156",
         "Apache-2.0 (Playwright), BSD-3-Clause (Chromium)",
         "https://playwright.dev / https://github.com/GoogleChromeLabs/chrome-for-testing",

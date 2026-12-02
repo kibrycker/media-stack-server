@@ -49,7 +49,10 @@ struct SettingsStore {
         do {
             guard let json = try JSONSerialization.jsonObject(with: data)
                 as? [String: Any] else {
-                throw SettingsError.decode("корневой объект не является словарём")
+                throw SettingsError.decode(MSLocalization.text(
+                    "корневой объект не является словарём",
+                    "the root object is not a dictionary"
+                ))
             }
             object = json
         } catch let error as SettingsError {

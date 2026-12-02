@@ -7,9 +7,15 @@ enum SeerrError: Error, LocalizedError {
     var errorDescription: String? {
         switch self {
         case .apiKeyMissing:
-            return "Seerr ещё не создал API-ключ"
+            return MSLocalization.text(
+                "Seerr ещё не создал API-ключ",
+                "Seerr has not created an API key yet"
+            )
         case let .loginFailed(message):
-            return "Не удалось войти в Seerr: \(message)"
+            return MSLocalization.text(
+                "Не удалось войти в Seerr: \(message)",
+                "Failed to sign in to Seerr: \(message)"
+            )
         }
     }
 }

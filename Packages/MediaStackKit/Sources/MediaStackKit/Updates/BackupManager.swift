@@ -48,17 +48,35 @@ enum BackupError: Error, Equatable, Sendable, LocalizedError {
     var errorDescription: String? {
         switch self {
         case .noComponents:
-            return "Не выбрано ни одного компонента для резервной копии."
+            return MSLocalization.text(
+                "Не выбрано ни одного компонента для резервной копии.",
+                "No components were selected for backup."
+            )
         case let .unsafePath(path):
-            return "Небезопасный путь резервной копии: \(path)"
+            return MSLocalization.text(
+                "Небезопасный путь резервной копии: \(path)",
+                "Unsafe backup path: \(path)"
+            )
         case let .archiveFailed(status):
-            return "Не удалось создать архив (ditto, код \(status))."
+            return MSLocalization.text(
+                "Не удалось создать архив (ditto, код \(status)).",
+                "Failed to create the archive (ditto, code \(status))."
+            )
         case let .restoreFailed(status):
-            return "Не удалось восстановить архив (ditto, код \(status))."
+            return MSLocalization.text(
+                "Не удалось восстановить архив (ditto, код \(status)).",
+                "Failed to restore the archive (ditto, code \(status))."
+            )
         case .manifestMissing:
-            return "В архиве нет manifest.json."
+            return MSLocalization.text(
+                "В архиве нет manifest.json.",
+                "The archive has no manifest.json."
+            )
         case let .componentMissing(id):
-            return "Компонент \(id) отсутствует в резервной копии."
+            return MSLocalization.text(
+                "Компонент \(id) отсутствует в резервной копии.",
+                "Component \(id) is missing from the backup."
+            )
         }
     }
 }

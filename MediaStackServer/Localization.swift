@@ -145,6 +145,32 @@ enum L10nKey: String, CaseIterable {
     case logsChoose
     case logsLines
 
+    case genericOptional
+    case genericPid
+    case genericExitCode
+    case genericCopy
+    case genericArchitecture
+    case genericMacOS
+
+    case catalogMissingFile
+    case catalogLoadFailed
+    case catalogBrokenTitle
+    case catalogBrokenBody
+    case catalogCheckAgain
+
+    case menuServer
+    case solverMissing
+
+    case updatesMinimumSystem
+    case updatesOpenLog
+    case updatesNoticeAvailable
+    case updatesNoticeApp
+    case updatesAutoApplied
+    case updatesAutoFailed
+
+    case quitForcedTitle
+    case quitForcedBody
+
     case errorTitle
     case noticeTitle
     case busyLabel
@@ -178,12 +204,17 @@ final class Localization {
     private static let storageKey = "MediaStackLanguage"
 
     var language: Language {
-        didSet { UserDefaults.standard.set(language.rawValue, forKey: Self.storageKey) }
+        didSet {
+            UserDefaults.standard.set(language.rawValue, forKey: Self.storageKey)
+            MSLocalization.isEnglish = language == .en
+        }
     }
 
     init() {
         let stored = UserDefaults.standard.string(forKey: Self.storageKey)
-        language = Language(rawValue: stored ?? "") ?? .ru
+        let language = Language(rawValue: stored ?? "") ?? .ru
+        self.language = language
+        MSLocalization.isEnglish = language == .en
     }
 
     subscript(_ key: L10nKey) -> String { text(key) }
@@ -374,6 +405,58 @@ final class Localization {
         .logsEmpty: ("Записей нет", "No entries"),
         .logsChoose: ("Выберите компонент", "Choose a component"),
         .logsLines: ("Строк: %d", "Lines: %d"),
+
+        .genericOptional: ("опционально", "optional"),
+        .genericPid: ("PID", "PID"),
+        .genericExitCode: ("Код выхода", "Exit code"),
+        .genericCopy: ("Скопировать", "Copy"),
+        .genericArchitecture: ("Архитектура", "Architecture"),
+        .genericMacOS: ("macOS", "macOS"),
+
+        .catalogMissingFile: (
+            "В бандле отсутствует components.lock.json",
+            "The bundle has no components.lock.json"
+        ),
+        .catalogLoadFailed: (
+            "Не удалось загрузить каталог: %@",
+            "Failed to load the catalog: %@"
+        ),
+        .catalogBrokenTitle: ("Манифест компонентов повреждён", "The component manifest is damaged"),
+        .catalogBrokenBody: (
+            "Приложение не запускает серверы, пока каталог не будет исправлен.",
+            "The app will not start any servers until the catalog is fixed."
+        ),
+        .catalogCheckAgain: ("Проверить снова", "Check again"),
+
+        .menuServer: ("Сервер", "Server"),
+        .solverMissing: ("Компонент solver не найден", "The solver component is missing"),
+
+        .updatesMinimumSystem: ("macOS %@ или новее", "macOS %@ or newer"),
+        .updatesOpenLog: ("Открыть лог", "Open log"),
+        .updatesNoticeAvailable: (
+            "Доступны обновления компонентов: %@",
+            "Component updates are available: %@"
+        ),
+        .updatesNoticeApp: (
+            "Доступна новая версия приложения %@",
+            "A new app version %@ is available"
+        ),
+        .updatesAutoApplied: (
+            "Автоматически обновлено: %@",
+            "Updated automatically: %@"
+        ),
+        .updatesAutoFailed: (
+            "Автоматическое обновление не удалось: %@",
+            "Automatic update failed: %@"
+        ),
+        .quitForcedTitle: (
+            "Некоторые компоненты пришлось завершить принудительно",
+            "Some components had to be forced to stop"
+        ),
+        .quitForcedBody: (
+            "По истечении дедлайна отправлен SIGKILL: %@",
+            "SIGKILL was sent after the deadline: %@"
+        ),
 
         .errorTitle: ("Ошибка", "Error"),
         .noticeTitle: ("Готово", "Done"),

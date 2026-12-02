@@ -10,14 +10,21 @@ struct MyApp: App {
             ContentView(model: model)
         }
         .commands {
-            CommandMenu("Сервер") {
-                Button("Запустить всё") {
+            CommandGroup(after: .appInfo) {
+                Button(model.localization[.updatesCheck]) {
+                    model.checkForAppUpdateWithSparkle()
+                }
+                .disabled(!model.canUseSparkleUpdater)
+            }
+
+            CommandMenu(model.localization[.menuServer]) {
+                Button(model.localization[.actionStartAll]) {
                     Task { await model.startAll() }
                 }
                 .keyboardShortcut("r", modifiers: [.command, .shift])
                 .disabled(model.isStartingAll)
 
-                Button("Остановить всё") {
+                Button(model.localization[.actionStopAll]) {
                     Task { await model.stopAll() }
                 }
                 .keyboardShortcut(".", modifiers: [.command, .shift])
@@ -25,11 +32,11 @@ struct MyApp: App {
 
                 Divider()
 
-                Button("Экспорт диагностики") {
+                Button(model.localization[.actionExportDiagnostics]) {
                     Task { await model.exportDiagnostics() }
                 }
 
-                Button("Ручное прохождение Cloudflare") {
+                Button(model.localization[.actionManualChallenge]) {
                     model.manualChallengeURL = ""
                     model.showManualChallenge = true
                 }

@@ -30,7 +30,10 @@ struct ComponentCatalog: Sendable {
             file = try JSONDecoder().decode(ComponentCatalogFile.self, from: data)
         } catch {
             throw CatalogValidationError(
-                issues: [CatalogIssue(message: "Не удалось разобрать манифест: \(error)")]
+                issues: [CatalogIssue(message: MSLocalization.text(
+                    "Не удалось разобрать манифест: \(error)",
+                    "Failed to parse the manifest: \(error)"
+                ))]
             )
         }
         return try ComponentCatalog(file: file)
@@ -42,7 +45,10 @@ struct ComponentCatalog: Sendable {
             data = try Data(contentsOf: url)
         } catch {
             throw CatalogValidationError(
-                issues: [CatalogIssue(message: "Не удалось прочитать \(url.path): \(error)")]
+                issues: [CatalogIssue(message: MSLocalization.text(
+                    "Не удалось прочитать \(url.path): \(error)",
+                    "Failed to read \(url.path): \(error)"
+                ))]
             )
         }
         return try decode(data)
@@ -97,13 +103,20 @@ enum CatalogValidator {
         if file.schemaVersion != ComponentCatalog.supportedSchemaVersion {
             issues.append(
                 CatalogIssue(
-                    message: "Неподдерживаемая версия схемы \(file.schemaVersion), "
-                        + "ожидается \(ComponentCatalog.supportedSchemaVersion)"
+                    message: MSLocalization.text(
+                        "Неподдерживаемая версия схемы \(file.schemaVersion), "
+                            + "ожидается \(ComponentCatalog.supportedSchemaVersion)",
+                        "Unsupported schema version \(file.schemaVersion), "
+                            + "expected \(ComponentCatalog.supportedSchemaVersion)"
+                    )
                 )
             )
         }
         if file.components.isEmpty {
-            issues.append(CatalogIssue(message: "Манифест не содержит компонентов"))
+            issues.append(CatalogIssue(message: MSLocalization.text(
+                        "Манифест не содержит компонентов",
+                        "The manifest contains no components"
+                    )))
         }
 
         var seenIDs: Set<String> = []
@@ -112,38 +125,44 @@ enum CatalogValidator {
         for component in file.components {
             let name = component.id.isEmpty ? "<без id>" : component.id
             if component.id.trimmingCharacters(in: .whitespaces).isEmpty {
-                issues.append(CatalogIssue(message: "Пустой id компонента"))
+                issues.append(CatalogIssue(message: MSLocalization.text("Пустой id компонента", "Empty component id")))
             }
             if !seenIDs.insert(component.id).inserted {
-                issues.append(CatalogIssue(component: name, message: "Повторяющийся id"))
+                issues.append(CatalogIssue(component: name, message: MSLocalization.text("Повторяющийся id", "Duplicate id")))
             }
             if component.displayName.trimmingCharacters(in: .whitespaces).isEmpty {
-                issues.append(CatalogIssue(component: name, message: "Пустое displayName"))
+                issues.append(CatalogIssue(component: name, message: MSLocalization.text("Пустое displayName", "Empty displayName")))
             }
             if component.version.trimmingCharacters(in: .whitespaces).isEmpty {
-                issues.append(CatalogIssue(component: name, message: "Пустая версия"))
+                issues.append(CatalogIssue(component: name, message: MSLocalization.text("Пустая версия", "Empty version")))
             }
             if component.directory.trimmingCharacters(in: .whitespaces).isEmpty {
-                issues.append(CatalogIssue(component: name, message: "Пустой directory"))
+                issues.append(CatalogIssue(component: name, message: MSLocalization.text("Пустой directory", "Empty directory")))
             }
             if component.executable.trimmingCharacters(in: .whitespaces).isEmpty {
-                issues.append(CatalogIssue(component: name, message: "Пустой executable"))
+                issues.append(CatalogIssue(component: name, message: MSLocalization.text("Пустой executable", "Empty executable")))
             }
             if component.license.trimmingCharacters(in: .whitespaces).isEmpty {
-                issues.append(CatalogIssue(component: name, message: "Не указана лицензия"))
+                issues.append(CatalogIssue(component: name, message: MSLocalization.text("Не указана лицензия", "License is missing")))
             }
             if Port(component.defaultPort) == nil {
                 issues.append(
                     CatalogIssue(
                         component: name,
-                        message: "Порт \(component.defaultPort) вне диапазона 1...65535"
+                        message: MSLocalization.text(
+                            "Порт \(component.defaultPort) вне диапазона 1...65535",
+                            "Port \(component.defaultPort) is outside 1...65535"
+                        )
                     )
                 )
             } else if let owner = seenPorts[component.defaultPort] {
                 issues.append(
                     CatalogIssue(
                         component: name,
-                        message: "Порт \(component.defaultPort) уже занят компонентом \(owner)"
+                        message: MSLocalization.text(
+                            "Порт \(component.defaultPort) уже занят компонентом \(owner)",
+                            "Port \(component.defaultPort) is already used by \(owner)"
+                        )
                     )
                 )
             } else {
@@ -154,7 +173,10 @@ enum CatalogValidator {
 
             if component.dependsOn.contains(component.id) {
                 issues.append(
-                    CatalogIssue(component: name, message: "Компонент зависит от себя")
+                    CatalogIssue(component: name, message: MSLocalization.text(
+                            "Компонент зависит от себя",
+                            "A component depends on itself"
+                        ))
                 )
             }
             for dependency in component.dependsOn
@@ -162,7 +184,10 @@ enum CatalogValidator {
                 issues.append(
                     CatalogIssue(
                         component: name,
-                        message: "Неизвестная зависимость \(dependency)"
+                        message: MSLocalization.text(
+                            "Неизвестная зависимость \(dependency)",
+                            "Unknown dependency \(dependency)"
+                        )
                     )
                 )
             }
@@ -177,8 +202,10 @@ enum CatalogValidator {
             let missing = ids.subtracting(order.map(\.rawValue)).sorted()
             issues.append(
                 CatalogIssue(
-                    message: "Циклическая зависимость между компонентами: "
-                        + missing.joined(separator: ", ")
+                    message: MSLocalization.text(
+                        "Циклическая зависимость между компонентами: ",
+                        "Circular dependency between components: "
+                    ) + missing.joined(separator: ", ")
                 )
             )
         }
@@ -190,19 +217,28 @@ enum CatalogValidator {
         var issues: [CatalogIssue] = []
         if health.timeoutSeconds <= 0 {
             issues.append(
-                CatalogIssue(component: name, message: "Таймаут проверки готовности должен быть > 0")
+                CatalogIssue(component: name, message: MSLocalization.text(
+                        "Таймаут проверки готовности должен быть > 0",
+                        "Readiness timeout must be > 0"
+                    ))
             )
         }
         if health.intervalSeconds <= 0 {
             issues.append(
-                CatalogIssue(component: name, message: "Интервал проверки готовности должен быть > 0")
+                CatalogIssue(component: name, message: MSLocalization.text(
+                        "Интервал проверки готовности должен быть > 0",
+                        "Readiness interval must be > 0"
+                    ))
             )
         }
         if health.intervalSeconds > health.timeoutSeconds {
             issues.append(
                 CatalogIssue(
                     component: name,
-                    message: "Интервал проверки больше таймаута готовности"
+                    message: MSLocalization.text(
+                        "Интервал проверки больше таймаута готовности",
+                        "Check interval exceeds the readiness timeout"
+                    )
                 )
             )
         }
@@ -212,7 +248,10 @@ enum CatalogValidator {
                 issues.append(
                     CatalogIssue(
                         component: name,
-                        message: "HTTP-проверка требует path, начинающийся с /"
+                        message: MSLocalization.text(
+                            "HTTP-проверка требует path, начинающийся с /",
+                            "HTTP health check requires a path starting with /"
+                        )
                     )
                 )
                 return issues
@@ -221,7 +260,10 @@ enum CatalogValidator {
                 issues.append(
                     CatalogIssue(
                         component: name,
-                        message: "Некорректный ожидаемый HTTP-статус \(health.expectedStatus)"
+                        message: MSLocalization.text(
+                            "Некорректный ожидаемый HTTP-статус \(health.expectedStatus)",
+                            "Invalid expected HTTP status \(health.expectedStatus)"
+                        )
                     )
                 )
             }

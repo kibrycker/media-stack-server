@@ -138,13 +138,25 @@ enum SettingsError: Error, Equatable, Sendable, LocalizedError {
     var errorDescription: String? {
         switch self {
         case let .unsupportedSchema(version):
-            return "Версия схемы настроек \(version) не поддерживается."
+            return MSLocalization.text(
+                "Версия схемы настроек \(version) не поддерживается.",
+                "Settings schema version \(version) is not supported."
+            )
         case let .migrationMissing(version):
-            return "Нет миграции настроек с версии \(version)."
+            return MSLocalization.text(
+                "Нет миграции настроек с версии \(version).",
+                "No settings migration from version \(version)."
+            )
         case let .decode(message):
-            return "Не удалось прочитать настройки: \(message)"
+            return MSLocalization.text(
+                "Не удалось прочитать настройки: \(message)",
+                "Failed to read settings: \(message)"
+            )
         case let .invalid(issues):
-            return "Некорректные настройки: " + issues.joined(separator: "; ")
+            return MSLocalization.text(
+                "Некорректные настройки: ",
+                "Invalid settings: "
+            ) + issues.joined(separator: "; ")
         }
     }
 }
@@ -157,18 +169,24 @@ extension AppSettings {
             issues.append(
                 SettingsIssue(
                     field: "schemaVersion",
-                    message: "Ожидается \(Self.currentSchemaVersion), получено \(schemaVersion)"
+                    message: MSLocalization.text(
+                        "Ожидается \(Self.currentSchemaVersion), получено \(schemaVersion)",
+                        "Expected \(Self.currentSchemaVersion), got \(schemaVersion)"
+                    )
                 )
             )
         }
 
         if downloadDirectory.trimmingCharacters(in: .whitespaces).isEmpty {
             issues.append(
-                SettingsIssue(field: "downloadDirectory", message: "Каталог загрузок не выбран")
+                SettingsIssue(field: "downloadDirectory", message: MSLocalization.text(
+                        "Каталог загрузок не выбран",
+                        "Download directory is not selected"
+                    ))
             )
         } else if !downloadDirectory.hasPrefix("/") {
             issues.append(
-                SettingsIssue(field: "downloadDirectory", message: "Нужен абсолютный путь")
+                SettingsIssue(field: "downloadDirectory", message: MSLocalization.text("Нужен абсолютный путь", "An absolute path is required"))
             )
         }
 
@@ -176,12 +194,12 @@ extension AppSettings {
         for (index, path) in mediaDirectories.enumerated() {
             let field = "mediaDirectories[\(index)]"
             if path.trimmingCharacters(in: .whitespaces).isEmpty {
-                issues.append(SettingsIssue(field: field, message: "Пустой путь"))
+                issues.append(SettingsIssue(field: field, message: MSLocalization.text("Пустой путь", "Empty path")))
             } else if !path.hasPrefix("/") {
-                issues.append(SettingsIssue(field: field, message: "Нужен абсолютный путь"))
+                issues.append(SettingsIssue(field: field, message: MSLocalization.text("Нужен абсолютный путь", "An absolute path is required")))
             }
             if !seenMedia.insert(path).inserted {
-                issues.append(SettingsIssue(field: field, message: "Путь повторяется"))
+                issues.append(SettingsIssue(field: field, message: MSLocalization.text("Путь повторяется", "Duplicate path")))
             }
         }
 
@@ -189,21 +207,27 @@ extension AppSettings {
         for (component, port) in ports {
             if !catalog.contains(ComponentID(component)) {
                 issues.append(
-                    SettingsIssue(field: "ports.\(component)", message: "Неизвестный компонент")
+                    SettingsIssue(field: "ports.\(component)", message: MSLocalization.text("Неизвестный компонент", "Unknown component"))
                 )
             }
             if Port(port) == nil {
                 issues.append(
                     SettingsIssue(
                         field: "ports.\(component)",
-                        message: "Порт \(port) вне диапазона 1...65535"
+                        message: MSLocalization.text(
+                            "Порт \(port) вне диапазона 1...65535",
+                            "Port \(port) is outside 1...65535"
+                        )
                     )
                 )
             } else if let owner = usedPorts[port] {
                 issues.append(
                     SettingsIssue(
                         field: "ports.\(component)",
-                        message: "Порт \(port) уже назначен компоненту \(owner)"
+                        message: MSLocalization.text(
+                            "Порт \(port) уже назначен компоненту \(owner)",
+                            "Port \(port) is already assigned to \(owner)"
+                        )
                     )
                 )
             } else {
@@ -213,7 +237,7 @@ extension AppSettings {
 
         for component in autoStart.keys where !catalog.contains(ComponentID(component)) {
             issues.append(
-                SettingsIssue(field: "autoStart.\(component)", message: "Неизвестный компонент")
+                SettingsIssue(field: "autoStart.\(component)", message: MSLocalization.text("Неизвестный компонент", "Unknown component"))
             )
         }
         for component in componentConfigDirectories.keys
@@ -221,7 +245,7 @@ extension AppSettings {
             issues.append(
                 SettingsIssue(
                     field: "componentConfigDirectories.\(component)",
-                    message: "Неизвестный компонент"
+                    message: MSLocalization.text("Неизвестный компонент", "Unknown component")
                 )
             )
         }
@@ -230,7 +254,7 @@ extension AppSettings {
             issues.append(
                 SettingsIssue(
                     field: "componentConfigDirectories.\(component)",
-                    message: "Нужен абсолютный путь"
+                    message: MSLocalization.text("Нужен абсолютный путь", "An absolute path is required")
                 )
             )
         }
@@ -239,13 +263,19 @@ extension AppSettings {
             issues.append(
                 SettingsIssue(
                     field: "logging.maxFileSizeBytes",
-                    message: "Минимальный размер файла лога — 1 КБ"
+                    message: MSLocalization.text(
+                        "Минимальный размер файла лога — 1 КБ",
+                        "Minimum log file size is 1 KB"
+                    )
                 )
             )
         }
         if logging.maxFiles < 1 {
             issues.append(
-                SettingsIssue(field: "logging.maxFiles", message: "Нужен хотя бы один файл лога")
+                SettingsIssue(field: "logging.maxFiles", message: MSLocalization.text(
+                        "Нужен хотя бы один файл лога",
+                        "At least one log file is required"
+                    ))
             )
         }
 
@@ -254,14 +284,20 @@ extension AppSettings {
                 issues.append(
                     SettingsIssue(
                         field: "network.lanComponents",
-                        message: "Неизвестный компонент \(component)"
+                        message: MSLocalization.text(
+                            "Неизвестный компонент \(component)",
+                            "Unknown component \(component)"
+                        )
                     )
                 )
             } else if !["jellyfin", "seerr"].contains(component) {
                 issues.append(
                     SettingsIssue(
                         field: "network.lanComponents",
-                        message: "Компонент \(component) нельзя выставлять в локальную сеть"
+                        message: MSLocalization.text(
+                            "Компонент \(component) нельзя выставлять в локальную сеть",
+                            "\(component) cannot be exposed to the local network"
+                        )
                     )
                 )
             }
@@ -272,7 +308,10 @@ extension AppSettings {
             issues.append(
                 SettingsIssue(
                     field: "updates.autoUpdateComponents",
-                    message: "Неизвестный компонент \(component)"
+                    message: MSLocalization.text(
+                            "Неизвестный компонент \(component)",
+                            "Unknown component \(component)"
+                        )
                 )
             )
         }

@@ -25,8 +25,16 @@ enum ServarrConfigFileError: Error, LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case let .unreadable(path): return "Не удалось прочитать конфигурацию \(path)"
-        case let .writeFailed(path): return "Не удалось записать конфигурацию \(path)"
+        case let .unreadable(path):
+            return MSLocalization.text(
+                "Не удалось прочитать конфигурацию \(path)",
+                "Failed to read configuration \(path)"
+            )
+        case let .writeFailed(path):
+            return MSLocalization.text(
+                "Не удалось записать конфигурацию \(path)",
+                "Failed to write configuration \(path)"
+            )
         }
     }
 }

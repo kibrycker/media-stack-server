@@ -190,6 +190,7 @@ struct LevelChip: View {
 
 struct NoticeBanner: View {
     let notice: AppModel.Notice
+    let closeLabel: String
     let close: () -> Void
 
     var body: some View {
@@ -203,7 +204,7 @@ struct NoticeBanner: View {
                 Image(systemName: "xmark")
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(Text("Закрыть"))
+            .accessibilityLabel(Text(closeLabel))
         }
         .padding(12)
         .background(color.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))

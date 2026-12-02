@@ -126,7 +126,10 @@ final class TransmissionClient: @unchecked Sendable {
 
             let (data, response) = try await URLSession.shared.data(for: request)
             guard let http = response as? HTTPURLResponse else {
-                throw HTTPError.transport("Transmission вернул не HTTP-ответ")
+                throw HTTPError.transport(MSLocalization.text(
+                    "Transmission вернул не HTTP-ответ",
+                    "Transmission returned a non-HTTP response"
+                ))
             }
             if http.statusCode == 409, attempt == 0,
                let id = http.value(forHTTPHeaderField: "X-Transmission-Session-Id") {
@@ -147,7 +150,10 @@ final class TransmissionClient: @unchecked Sendable {
             }
             return json["arguments"] ?? .null
         }
-        throw HTTPError.transport("Transmission не принял RPC-сессию")
+        throw HTTPError.transport(MSLocalization.text(
+                "Transmission не принял RPC-сессию",
+                "Transmission did not accept the RPC session"
+            ))
     }
 
     private func currentSessionID() -> String? {

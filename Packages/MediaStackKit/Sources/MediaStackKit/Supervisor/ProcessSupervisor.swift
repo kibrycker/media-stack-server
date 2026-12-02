@@ -139,7 +139,7 @@ actor ProcessSupervisor {
         if statuses[id]?.state == .disabled {
             throw MediaStackError.componentUnavailable(
                 component: id.rawValue,
-                reason: "компонент отключён"
+                reason: MSLocalization.text("компонент отключён", "the component is disabled")
             )
         }
         if processes[id] != nil || pendingStarts.contains(id) {
@@ -220,7 +220,10 @@ actor ProcessSupervisor {
                 update(id) {
                     $0.state = .crashed
                     $0.pid = nil
-                    $0.error = "Компонент не прошёл проверку готовности"
+                    $0.error = MSLocalization.text(
+                        "Компонент не прошёл проверку готовности",
+                        "The component did not pass its readiness check"
+                    )
                     $0.lastExitCode = process.terminationStatus
                 }
                 throw MediaStackError.healthCheckTimedOut(
@@ -432,7 +435,10 @@ actor ProcessSupervisor {
             $0.state = .crashed
             $0.pid = nil
             $0.lastExitCode = code
-            $0.error = "Процесс завершился с кодом \(code)"
+            $0.error = MSLocalization.text(
+                "Процесс завершился с кодом \(code)",
+                "The process exited with code \(code)"
+            )
         }
 
         guard configuration.autoRestart[id] ?? false else { return }
@@ -445,8 +451,12 @@ actor ProcessSupervisor {
         guard attempt <= configuration.restartPolicy.maxAttempts else {
             update(id) {
                 $0.state = .crashed
-                $0.error = "Автоперезапуск остановлен после "
-                    + "\(configuration.restartPolicy.maxAttempts) попыток"
+                $0.error = MSLocalization.text(
+                    "Автоперезапуск остановлен после "
+                        + "\(configuration.restartPolicy.maxAttempts) попыток",
+                    "Automatic restart stopped after "
+                        + "\(configuration.restartPolicy.maxAttempts) attempts"
+                )
             }
             return
         }

@@ -163,8 +163,11 @@ actor UpdateCoordinator {
             }
             entry.finishedAt = Date()
             entry.result = .success
-            entry.message = "Обновление установлено и проверено."
-            try? journal.append(entry)
+            entry.message = MSLocalization.text(
+                "Обновление установлено и проверено.",
+                "The update was installed and verified."
+            )
+            _ = try? journal.append(entry)
             return entry
         } catch {
             entry.message = error.localizedDescription
@@ -177,11 +180,20 @@ actor UpdateCoordinator {
                     let healthy = await waitForHealth(id)
                     entry.result = .rolledBack
                     entry.message = healthy
-                        ? "Обновление отменено, восстановлена версия \(planned.fromVersion)."
-                        : "Обновление отменено, но старая версия не прошла проверку."
+                        ? MSLocalization.text(
+                            "Обновление отменено, восстановлена версия \(planned.fromVersion).",
+                            "The update was rolled back to \(planned.fromVersion)."
+                        )
+                        : MSLocalization.text(
+                            "Обновление отменено, но старая версия не прошла проверку.",
+                            "The update was rolled back, but the previous version failed its check."
+                        )
                 } catch {
                     entry.result = .failed
-                    entry.message = "Не удалось откатить обновление: \(error.localizedDescription)"
+                    entry.message = MSLocalization.text(
+                        "Не удалось откатить обновление: \(error.localizedDescription)",
+                        "Failed to roll the update back: \(error.localizedDescription)"
+                    )
                 }
             } else {
                 entry.result = .failed
@@ -193,7 +205,7 @@ actor UpdateCoordinator {
                 }
             }
             entry.finishedAt = Date()
-            try? journal.append(entry)
+            _ = try? journal.append(entry)
             return entry
         }
     }

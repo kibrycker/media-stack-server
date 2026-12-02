@@ -30,7 +30,10 @@ enum ProvisioningSecretError: Error, LocalizedError {
     var errorDescription: String? {
         switch self {
         case let .missing(key):
-            return "Секрет \(key) отсутствует в Keychain"
+            return MSLocalization.text(
+                "Секрет \(key) отсутствует в Keychain",
+                "Secret \(key) is missing from the Keychain"
+            )
         }
     }
 }

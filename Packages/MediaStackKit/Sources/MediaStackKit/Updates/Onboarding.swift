@@ -106,12 +106,19 @@ enum CompatibilityChecker {
     ) -> CompatibilityReport {
         var issues: [String] = []
         if architecture != "arm64" {
-            issues.append("Нужен Mac на Apple Silicon (arm64), обнаружено: \(architecture).")
+            issues.append(MSLocalization.text(
+                "Нужен Mac на Apple Silicon (arm64), обнаружено: \(architecture).",
+                "An Apple Silicon (arm64) Mac is required, found: \(architecture)."
+            ))
         }
         if operatingSystemVersion.majorVersion < 14 {
             issues.append(
-                "Нужна macOS 14 Sonoma или новее, установлена "
-                    + "\(operatingSystemVersion.majorVersion)."
+                MSLocalization.text(
+                    "Нужна macOS 14 Sonoma или новее, установлена "
+                        + "\(operatingSystemVersion.majorVersion).",
+                    "macOS 14 Sonoma or newer is required, found "
+                        + "\(operatingSystemVersion.majorVersion)."
+                )
             )
         }
         let version = [

@@ -103,10 +103,15 @@ struct SolverClient: ChallengeSolver, Sendable {
         }
 
         guard response.isOK, let solution = response.solution else {
-            throw SolverError.challengeFailed(response.message.isEmpty ? "нет решения" : response.message)
+            throw SolverError.challengeFailed(response.message.isEmpty
+                ? MSLocalization.text("нет решения", "no solution")
+                : response.message)
         }
         guard (100..<600).contains(solution.status) else {
-            throw SolverError.invalidResponse("некорректный HTTP-статус \(solution.status)")
+            throw SolverError.invalidResponse(MSLocalization.text(
+                "некорректный HTTP-статус \(solution.status)",
+                "unexpected HTTP status \(solution.status)"
+            ))
         }
         return solution
     }
@@ -116,7 +121,10 @@ struct SolverClient: ChallengeSolver, Sendable {
     func submitManualChallenge(_ result: ManualChallengeResult) async throws {
         var cookies = result.cookies.compactMap { $0.normalized() }
         guard !cookies.isEmpty else {
-            throw SolverError.challengeFailed("не удалось получить cookies")
+            throw SolverError.challengeFailed(MSLocalization.text(
+                "не удалось получить cookies",
+                "failed to obtain cookies"
+            ))
         }
         if let host = result.url.host, cookies.allSatisfy({ $0.domain.isEmpty }) {
             for index in cookies.indices where cookies[index].domain.isEmpty {

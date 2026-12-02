@@ -66,11 +66,20 @@ enum ManagedInstallError: Error, Equatable, Sendable, LocalizedError {
     var errorDescription: String? {
         switch self {
         case let .executableNotFound(name):
-            return "В обновлении нет исполняемого файла \(name)."
+            return MSLocalization.text(
+                "В обновлении нет исполняемого файла \(name).",
+                "The update has no executable \(name)."
+            )
         case let .extractionFailed(status):
-            return "Не удалось распаковать обновление (ditto, код \(status))."
+            return MSLocalization.text(
+                "Не удалось распаковать обновление (ditto, код \(status)).",
+                "Failed to extract the update (ditto, code \(status))."
+            )
         case let .unsafeDirectory(path):
-            return "Некорректный каталог установки: \(path)"
+            return MSLocalization.text(
+                "Некорректный каталог установки: \(path)",
+                "Invalid installation directory: \(path)"
+            )
         }
     }
 }

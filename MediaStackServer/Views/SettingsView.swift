@@ -35,6 +35,7 @@ struct SettingsView: View {
                 }
                 .labelsHidden()
                 .frame(maxWidth: 160)
+                .accessibilityLabel(Text(model.localization[.settingsChannel]))
             }
             Text(model.localization[.settingsRestartWarning])
                 .font(.caption)
@@ -162,6 +163,7 @@ struct SettingsView: View {
                 }
                 .labelsHidden()
                 .frame(maxWidth: 140)
+                .accessibilityLabel(Text(model.localization[.settingsLogLevel]))
             }
             LabeledContent(model.localization[.settingsMaxFileSize]) {
                 TextField(
@@ -222,6 +224,7 @@ struct SettingsView: View {
             }
             .pickerStyle(.segmented)
             .labelsHidden()
+            .accessibilityLabel(Text(model.localization[.settingsLanguage]))
         }
     }
 

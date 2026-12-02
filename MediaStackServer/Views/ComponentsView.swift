@@ -48,7 +48,7 @@ private struct ComponentRow: View {
                     HStack(spacing: 8) {
                         Text(manifest.displayName).font(.headline)
                         if !manifest.required {
-                            Text("optional")
+                            Text(model.localization[.genericOptional])
                                 .font(.caption2)
                                 .foregroundStyle(.secondary)
                                 .padding(.horizontal, 6)
@@ -74,11 +74,11 @@ private struct ComponentRow: View {
                     value: "\(status.port ?? manifest.defaultPort)"
                 )
                 if let pid = status.pid {
-                    LabeledValue(label: "PID", value: "\(pid)")
+                    LabeledValue(label: model.localization[.genericPid], value: "\(pid)")
                 }
                 if let code = status.lastExitCode, code != 0 {
                     LabeledValue(
-                        label: "Exit",
+                        label: model.localization[.genericExitCode],
                         value: "\(code)",
                         tint: .red
                     )

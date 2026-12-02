@@ -25,12 +25,20 @@ enum HTTPError: Error, LocalizedError, Equatable {
 
     var errorDescription: String? {
         switch self {
-        case let .invalidURL(url): return "Некорректный URL: \(url)"
+        case let .invalidURL(url):
+            return MSLocalization.text(
+                "Некорректный URL: \(url)",
+                "Invalid URL: \(url)"
+            )
         case let .transport(message): return message
         case let .status(code, body):
             let trimmed = body.count > 400 ? String(body.prefix(400)) + "…" : body
             return "HTTP \(code): \(trimmed)"
-        case let .decoding(message): return "Некорректный ответ: \(message)"
+        case let .decoding(message):
+            return MSLocalization.text(
+                "Некорректный ответ: \(message)",
+                "Invalid response: \(message)"
+            )
         }
     }
 }
@@ -98,7 +106,10 @@ struct HTTPClient: Sendable {
         do {
             let (data, response) = try await URLSession.shared.data(for: request)
             guard let http = response as? HTTPURLResponse else {
-                throw HTTPError.transport("Ответ не является HTTP")
+                throw HTTPError.transport(MSLocalization.text(
+                    "Ответ не является HTTP",
+                    "Response is not HTTP"
+                ))
             }
             var headers: [String: String] = [:]
             for (key, value) in http.allHeaderFields {

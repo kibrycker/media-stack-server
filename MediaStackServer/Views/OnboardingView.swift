@@ -80,8 +80,8 @@ struct OnboardingView: View {
                     : model.localization[.onboardingUnsupported]
             )
             VStack(alignment: .leading, spacing: 6) {
-                detailRow("Architecture", report.architecture)
-                detailRow("macOS", report.osVersion)
+                detailRow(model.localization[.genericArchitecture], report.architecture)
+                detailRow(model.localization[.genericMacOS], report.osVersion)
                 ForEach(report.issues, id: \.self) { issue in
                     Label(issue, systemImage: "exclamationmark.triangle.fill")
                         .font(.callout)

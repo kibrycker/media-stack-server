@@ -24,7 +24,10 @@ struct ContentView: View {
         }
         .overlay(alignment: .top) {
             if let notice = model.notice {
-                NoticeBanner(notice: notice) {
+                NoticeBanner(
+                    notice: notice,
+                    closeLabel: model.localization[.actionClose]
+                ) {
                     model.notice = nil
                 }
                 .animation(.easeOut(duration: 0.2), value: notice.id)
@@ -110,18 +113,19 @@ struct ContentView: View {
 
 struct CatalogFailureView: View {
     let failure: CatalogIssueList
+    let localization = Localization()
     let retry: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             Label(
-                "Манифест компонентов повреждён",
+                localization[.catalogBrokenTitle],
                 systemImage: "exclamationmark.triangle.fill"
             )
             .font(.title2.bold())
             .foregroundStyle(.orange)
 
-            Text("Приложение не запускает серверы, пока каталог не будет исправлен.")
+            Text(localization[.catalogBrokenBody])
                 .foregroundStyle(.secondary)
 
             ScrollView {
@@ -134,9 +138,9 @@ struct CatalogFailureView: View {
             .background(.quaternary, in: RoundedRectangle(cornerRadius: 8))
 
             HStack {
-                Button("Проверить снова", action: retry)
+                Button(localization[.catalogCheckAgain], action: retry)
                     .keyboardShortcut(.defaultAction)
-                Button("Скопировать") {
+                Button(localization[.genericCopy]) {
                     NSPasteboard.general.clearContents()
                     NSPasteboard.general.setString(failure.summary, forType: .string)
                 }

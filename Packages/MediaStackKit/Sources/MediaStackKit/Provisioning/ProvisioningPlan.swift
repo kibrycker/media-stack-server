@@ -37,8 +37,12 @@ struct ProvisioningPlan: Sendable {
                     ProvisioningSecretKey.jellyfinAdminPassword
                 ) != nil else {
                     throw ProvisioningStepError(
-                        message: "Мастер Jellyfin уже завершён, но пароль администратора "
-                            + "отсутствует в Keychain. Сбросьте пароль в Jellyfin вручную."
+                        message: MSLocalization.text(
+                            "Мастер Jellyfin уже завершён, но пароль администратора "
+                                + "отсутствует в Keychain. Сбросьте пароль в Jellyfin вручную.",
+                            "The Jellyfin wizard is already complete, but the admin "
+                                + "password is missing from the Keychain. Reset it in Jellyfin."
+                        )
                     )
                 }
                 return
@@ -58,7 +62,10 @@ struct ProvisioningPlan: Sendable {
             guard let password = try preparation.secrets.value(
                 ProvisioningSecretKey.jellyfinAdminPassword
             ) else {
-                throw ProvisioningStepError(message: "Пароль администратора Jellyfin не найден")
+                throw ProvisioningStepError(message: MSLocalization.text(
+                        "Пароль администратора Jellyfin не найден",
+                        "Jellyfin admin password was not found"
+                    ))
             }
             let token = try await client.authenticate(username: "admin", password: password)
             let key = try await client.findOrCreateAPIKey(
@@ -75,7 +82,10 @@ struct ProvisioningPlan: Sendable {
             guard let key = try preparation.secrets.value(
                 ProvisioningSecretKey.jellyfinAPIKey
             ) else {
-                throw ProvisioningStepError(message: "API-ключ Jellyfin не найден")
+                throw ProvisioningStepError(message: MSLocalization.text(
+                        "API-ключ Jellyfin не найден",
+                        "The Jellyfin API key was not found"
+                    ))
             }
             let paths = ProvisioningPaths(settings: context.settings, layout: context.layout)
             try paths.createDirectories()
@@ -94,7 +104,10 @@ struct ProvisioningPlan: Sendable {
             )
             for (index, extra) in paths.extraLibraries.enumerated() {
                 try await client.ensureLibrary(
-                    name: "Медиатека \(index + 1)",
+                    name: MSLocalization.text(
+                        "Медиатека \(index + 1)",
+                        "Library \(index + 1)"
+                    ),
                     collectionType: nil,
                     paths: [extra.path],
                     apiKey: key
@@ -153,7 +166,10 @@ struct ProvisioningPlan: Sendable {
 
         let rootFolder = ProvisioningStep(id: "\(id.rawValue).root-folder") { context in
             guard let key = try preparation.secrets.value(secretKey) else {
-                throw ProvisioningStepError(message: "API-ключ \(kind.servarr.displayName) не найден")
+                throw ProvisioningStepError(message: MSLocalization.text(
+                        "API-ключ \(kind.servarr.displayName) не найден",
+                        "The \(kind.servarr.displayName) API key was not found"
+                    ))
             }
             let paths = ProvisioningPaths(settings: context.settings, layout: context.layout)
             try paths.createDirectories()
@@ -170,7 +186,10 @@ struct ProvisioningPlan: Sendable {
                   let transmissionPassword = try preparation.secrets.value(
                     ProvisioningSecretKey.transmissionPassword
                   ) else {
-                throw ProvisioningStepError(message: "Не хватает ключей для клиента загрузки")
+                throw ProvisioningStepError(message: MSLocalization.text(
+                        "Не хватает ключей для клиента загрузки",
+                        "Download client credentials are incomplete"
+                    ))
             }
             let client = ServarrClient(
                 kind: kind.servarr,
@@ -186,7 +205,10 @@ struct ProvisioningPlan: Sendable {
                 .compactMap({ APISchemaTemplate($0, implementation: "Transmission") })
                 .first else {
                 throw ProvisioningStepError(
-                    message: "\(kind.servarr.displayName) не поддерживает Transmission"
+                    message: MSLocalization.text(
+                        "\(kind.servarr.displayName) не поддерживает Transmission",
+                        "\(kind.servarr.displayName) does not support Transmission"
+                    )
                 )
             }
             let overrides: [String: JSONValue] = [
@@ -218,7 +240,10 @@ struct ProvisioningPlan: Sendable {
                 guard let password = try preparation.secrets.value(
                     ProvisioningSecretKey.transmissionPassword
                 ) else {
-                    throw ProvisioningStepError(message: "Пароль RPC Transmission не найден")
+                    throw ProvisioningStepError(message: MSLocalization.text(
+                        "Пароль RPC Transmission не найден",
+                        "Transmission RPC password was not found"
+                    ))
                 }
                 let client = TransmissionClient(
                     port: preparation.port(for: ComponentID("transmission")),
@@ -253,7 +278,10 @@ struct ProvisioningPlan: Sendable {
         let applications = ProvisioningStep(id: "prowlarr.applications") { _ in
             guard let key = try preparation.secrets.value(ProvisioningSecretKey.prowlarrAPIKey)
             else {
-                throw ProvisioningStepError(message: "API-ключ Prowlarr не найден")
+                throw ProvisioningStepError(message: MSLocalization.text(
+                        "API-ключ Prowlarr не найден",
+                        "The Prowlarr API key was not found"
+                    ))
             }
             let client = ServarrClient(
                 kind: .prowlarr,
@@ -276,7 +304,10 @@ struct ProvisioningPlan: Sendable {
                         .compactMap({ APISchemaTemplate($0, implementation: implementation) })
                         .first else {
                     throw ProvisioningStepError(
-                        message: "Не удалось подготовить приложение \(implementation)"
+                        message: MSLocalization.text(
+                            "Не удалось подготовить приложение \(implementation)",
+                            "Failed to provision \(implementation)"
+                        )
                     )
                 }
                 let overrides: [String: JSONValue] = [
@@ -299,7 +330,10 @@ struct ProvisioningPlan: Sendable {
         let proxy = ProvisioningStep(id: "prowlarr.solver-proxy") { _ in
             guard let key = try preparation.secrets.value(ProvisioningSecretKey.prowlarrAPIKey)
             else {
-                throw ProvisioningStepError(message: "API-ключ Prowlarr не найден")
+                throw ProvisioningStepError(message: MSLocalization.text(
+                        "API-ключ Prowlarr не найден",
+                        "The Prowlarr API key was not found"
+                    ))
             }
             let client = ServarrClient(
                 kind: .prowlarr,
@@ -314,7 +348,10 @@ struct ProvisioningPlan: Sendable {
             guard let template = schema
                 .compactMap({ APISchemaTemplate($0, implementation: "FlareSolverr") })
                 .first else {
-                throw ProvisioningStepError(message: "Prowlarr не поддерживает FlareSolverr")
+                throw ProvisioningStepError(message: MSLocalization.text(
+                        "Prowlarr не поддерживает FlareSolverr",
+                        "Prowlarr does not support FlareSolverr"
+                    ))
             }
             let solverPort = preparation.port(for: ComponentID("solver"))
             try await client.createIndexerProxy(
@@ -344,14 +381,20 @@ struct ProvisioningPlan: Sendable {
             guard let apiKey = try preparation.secrets.value(
                 ProvisioningSecretKey.bazarrAPIKey
             ) else {
-                throw ProvisioningStepError(message: "API-ключ Bazarr не найден")
+                throw ProvisioningStepError(message: MSLocalization.text(
+                        "API-ключ Bazarr не найден",
+                        "The Bazarr API key was not found"
+                    ))
             }
             guard let sonarrKey = try preparation.secrets.value(
                 ProvisioningSecretKey.sonarrAPIKey
             ), let radarrKey = try preparation.secrets.value(
                 ProvisioningSecretKey.radarrAPIKey
             ) else {
-                throw ProvisioningStepError(message: "Ключи Sonarr/Radarr не найдены")
+                throw ProvisioningStepError(message: MSLocalization.text(
+                        "Ключи Sonarr/Radarr не найдены",
+                        "Sonarr/Radarr keys were not found"
+                    ))
             }
             try await client.configureArrConnections(
                 apiKey: apiKey,
@@ -378,7 +421,10 @@ struct ProvisioningPlan: Sendable {
                     .compactMap { $0["issue"]?.stringValue }
                     .joined(separator: "; ")
                 throw ProvisioningStepError(
-                    message: "Bazarr сообщает о проблемах: \(summary)"
+                    message: MSLocalization.text(
+                        "Bazarr сообщает о проблемах: \(summary)",
+                        "Bazarr reports problems: \(summary)"
+                    )
                 )
             }
         }
@@ -403,7 +449,10 @@ struct ProvisioningPlan: Sendable {
                 guard let password = try preparation.secrets.value(
                     ProvisioningSecretKey.jellyfinAdminPassword
                 ) else {
-                    throw ProvisioningStepError(message: "Пароль администратора Jellyfin не найден")
+                    throw ProvisioningStepError(message: MSLocalization.text(
+                        "Пароль администратора Jellyfin не найден",
+                        "Jellyfin admin password was not found"
+                    ))
                 }
                 try await client.loginWithJellyfin(
                     hostname: "127.0.0.1",
@@ -419,7 +468,10 @@ struct ProvisioningPlan: Sendable {
                 try await Task.sleep(for: .milliseconds(500))
             }
             guard let key else {
-                throw ProvisioningStepError(message: "Seerr не создал API-ключ")
+                throw ProvisioningStepError(message: MSLocalization.text(
+                        "Seerr не создал API-ключ",
+                        "Seerr did not create an API key"
+                    ))
             }
             try preparation.secrets.store.setSecret(
                 key,
@@ -431,7 +483,10 @@ struct ProvisioningPlan: Sendable {
             guard let seerrKey = try preparation.secrets.value(
                 ProvisioningSecretKey.seerrAPIKey
             ) else {
-                throw ProvisioningStepError(message: "API-ключ Seerr не найден")
+                throw ProvisioningStepError(message: MSLocalization.text(
+                        "API-ключ Seerr не найден",
+                        "The Seerr API key was not found"
+                    ))
             }
             let paths = ProvisioningPaths(settings: context.settings, layout: context.layout)
             let client = SeerrClient(
@@ -445,7 +500,10 @@ struct ProvisioningPlan: Sendable {
             ] {
                 guard let arrKey = try preparation.secrets.value(secretKey) else {
                     throw ProvisioningStepError(
-                        message: "API-ключ \(kind.displayName) не найден"
+                        message: MSLocalization.text(
+                            "API-ключ \(kind.displayName) не найден",
+                            "The \(kind.displayName) API key was not found"
+                        )
                     )
                 }
                 let arr = ServarrClient(
