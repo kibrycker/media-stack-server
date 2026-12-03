@@ -11,7 +11,7 @@ protocol SecretStore: Sendable {
 struct KeychainSecretStore: SecretStore {
     let service: String
 
-    init(service: String = "com.mediastack.app") {
+    init(service: String = "com.kibrycker.mediastack") {
         self.service = service
     }
 

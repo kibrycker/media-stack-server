@@ -69,7 +69,7 @@
         "MS_APPCAST_URL": "",
         "MS_COMPONENTS_FEED_URL": "",
         "MS_UPDATE_PUBLIC_KEY": "",
-        "PRODUCT_BUNDLE_IDENTIFIER": "com.mediastack.app",
+        "PRODUCT_BUNDLE_IDENTIFIER": "com.kibrycker.mediastack",
         "PRODUCT_NAME": "$(TARGET_NAME)",
         "SDKROOT": "auto",
         "STRING_CATALOG_GENERATE_SYMBOLS": "YES",
