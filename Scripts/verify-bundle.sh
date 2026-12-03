@@ -65,6 +65,12 @@ while IFS=$'\t' read -r id directory executable; do
     component="$resources/Components/$directory"
     exe="$component/$executable"
     [[ -d "$component" ]] || fail "$id: missing directory Components/$directory"
+    # The bundle is read-only at runtime. Runtime caches (for example the
+    # solver's GeoIP database) must live under Application Support or Caches;
+    # writing them here invalidates the code signature after the first launch.
+    if [[ "$id" == "solver" && -d "$component/state" ]]; then
+        fail "$id: runtime state directory is shipped inside the bundle"
+    fi
     if [[ -x "$exe" ]]; then
         if /usr/bin/file -b "$exe" 2>/dev/null | /usr/bin/grep -q 'Mach-O'; then
             archs="$(/usr/bin/lipo -archs "$exe" 2>/dev/null || true)"

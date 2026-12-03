@@ -8,8 +8,7 @@
 #     app/      Byparr source (main.py, src/)
 #     lib/      pip --target packages
 #     engine/   sealed browser engine
-#     state/    geoip/fonts cache written at runtime
-#     solver    launcher (loopback-only defaults)
+#     solver    launcher (loopback-only defaults; cache under MEDIASTACK_CACHE_DIR)
 #
 # Usage:
 #   Scripts/build-solver.sh
@@ -122,7 +121,12 @@ export PYTHONNOUSERSITE=1
 export PYTHONDONTWRITEBYTECODE=1
 export PYTHONPATH="$DIR/lib"
 export PLAYWRIGHT_BROWSERS_PATH="$DIR/browsers"
-export INVISIBLE_PLAYWRIGHT_CACHE_DIR="$DIR/state"
+# GeoIP and font state are written at runtime. Keep them outside the signed
+# bundle: a write into Contents/Resources invalidates the app signature.
+: "${MEDIASTACK_CACHE_DIR:=${TMPDIR:-/tmp}/mediastack-solver-cache}"
+SOLVER_CACHE_DIR="$MEDIASTACK_CACHE_DIR/playwright"
+/bin/mkdir -p "$SOLVER_CACHE_DIR"
+export INVISIBLE_PLAYWRIGHT_CACHE_DIR="$SOLVER_CACHE_DIR"
 
 exec "$PY" -s "$DIR/app/main.py" "$@"
 LAUNCHER

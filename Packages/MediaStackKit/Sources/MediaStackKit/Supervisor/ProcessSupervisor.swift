@@ -217,13 +217,22 @@ actor ProcessSupervisor {
             guard ready else {
                 await process.terminate(grace: configuration.stopTimeout)
                 processes[id] = nil
+                let reason = MSLocalization.text(
+                    "Компонент не прошёл проверку готовности",
+                    "The component did not pass its readiness check"
+                )
+                let tail = LogTail.read(at: logFile)
                 update(id) {
                     $0.state = .crashed
                     $0.pid = nil
-                    $0.error = MSLocalization.text(
-                        "Компонент не прошёл проверку готовности",
-                        "The component did not pass its readiness check"
-                    )
+                    $0.error = tail.isEmpty
+                        ? reason
+                        : reason + "\n"
+                            + MSLocalization.text(
+                                "Последние строки журнала:",
+                                "Last log lines:"
+                            )
+                            + "\n" + tail
                     $0.lastExitCode = process.terminationStatus
                 }
                 throw MediaStackError.healthCheckTimedOut(
