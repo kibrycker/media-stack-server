@@ -245,6 +245,17 @@ final class ApplicationRuntime {
         return settings.port(for: manifest)
     }
 
+    /// Username and generated password for component web UIs that require a
+    /// login. Returns nil until provisioning has stored the secret.
+    func webCredential(for id: ComponentID) -> (username: String, password: String)? {
+        guard let access = ProvisioningAccount.webAccess(for: id),
+              let password = try? secrets.secret(for: access.secretKey),
+              !password.isEmpty else {
+            return nil
+        }
+        return (access.username, password)
+    }
+
     func logURL(for id: ComponentID) -> URL? {
         layout?.logFile(id)
     }

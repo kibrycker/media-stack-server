@@ -92,6 +92,13 @@ enum L10nKey: String, CaseIterable {
     case settingsRestartConfirm
     case settingsPortConflict
     case settingsRemove
+    case settingsCredentials
+    case settingsCredentialsHint
+    case settingsUsername
+    case settingsShowPassword
+    case settingsHidePassword
+    case settingsCopyPassword
+    case settingsPasswordCopied
 
     case onboardingTitle
     case onboardingWelcomeTitle
@@ -328,6 +335,18 @@ final class Localization {
         ),
         .settingsPortConflict: ("Порт уже занят", "Port is already in use"),
         .settingsRemove: ("Удалить", "Remove"),
+        .settingsCredentials: ("Доступ к веб-интерфейсам", "Web interface access"),
+        .settingsCredentialsHint: (
+            "Пароли созданы автоматически и хранятся в связке ключей. "
+                + "Они нужны только при ручном входе в Jellyfin или Transmission.",
+            "Passwords were generated automatically and are stored in the Keychain. "
+                + "They are only needed when signing in to Jellyfin or Transmission manually."
+        ),
+        .settingsUsername: ("Пользователь", "Username"),
+        .settingsShowPassword: ("Показать пароль", "Show password"),
+        .settingsHidePassword: ("Скрыть пароль", "Hide password"),
+        .settingsCopyPassword: ("Скопировать пароль", "Copy password"),
+        .settingsPasswordCopied: ("Пароль скопирован", "Password copied"),
 
         .onboardingTitle: ("Первый запуск", "First run"),
         .onboardingWelcomeTitle: ("Добро пожаловать в Медиа-сервер", "Welcome to MediaStack"),

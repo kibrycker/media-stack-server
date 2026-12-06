@@ -24,6 +24,36 @@ enum ProvisioningSecretKey {
     ]
 }
 
+/// Accounts created automatically for components whose web UI requires a
+/// login. The app must be able to show these to the person: otherwise opening
+/// Transmission or Jellyfin leads to a password prompt with no known answer.
+enum ProvisioningAccount {
+    static let jellyfinUsername = "admin"
+    static let transmissionUsername = "mediastack"
+
+    struct WebAccess: Sendable, Equatable {
+        let username: String
+        let secretKey: String
+    }
+
+    static func webAccess(for id: ComponentID) -> WebAccess? {
+        switch id.rawValue {
+        case "jellyfin":
+            WebAccess(
+                username: jellyfinUsername,
+                secretKey: ProvisioningSecretKey.jellyfinAdminPassword
+            )
+        case "transmission":
+            WebAccess(
+                username: transmissionUsername,
+                secretKey: ProvisioningSecretKey.transmissionPassword
+            )
+        default:
+            nil
+        }
+    }
+}
+
 enum ProvisioningSecretError: Error, LocalizedError {
     case missing(String)
 

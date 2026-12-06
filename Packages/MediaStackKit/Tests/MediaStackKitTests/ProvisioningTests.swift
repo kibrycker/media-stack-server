@@ -225,6 +225,18 @@ final class ProvisioningTests: XCTestCase {
         }
     }
 
+    func testWebAccessExposesOnlyLoginComponents() {
+        let transmission = ProvisioningAccount.webAccess(for: ComponentID("transmission"))
+        XCTAssertEqual(transmission?.username, "mediastack")
+        XCTAssertEqual(transmission?.secretKey, ProvisioningSecretKey.transmissionPassword)
+
+        let jellyfin = ProvisioningAccount.webAccess(for: ComponentID("jellyfin"))
+        XCTAssertEqual(jellyfin?.username, "admin")
+        XCTAssertEqual(jellyfin?.secretKey, ProvisioningSecretKey.jellyfinAdminPassword)
+
+        XCTAssertNil(ProvisioningAccount.webAccess(for: ComponentID("sonarr")))
+    }
+
     private func makeEngine(
         manifests: [ComponentManifest],
         steps: [ComponentID: [ProvisioningStep]]

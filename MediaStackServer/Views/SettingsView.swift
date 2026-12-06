@@ -1,7 +1,9 @@
+import AppKit
 import SwiftUI
 
 struct SettingsView: View {
     @Bindable var model: AppModel
+    @State private var revealedPasswords: Set<String> = []
 
     var body: some View {
         Form {
@@ -9,6 +11,7 @@ struct SettingsView: View {
             directoriesSection
             portsSection
             networkSection
+            credentialsSection
             loggingSection
             updatesSection
             languageSection
@@ -151,6 +154,97 @@ struct SettingsView: View {
                 }
             }
         }
+    }
+
+    private var credentialsSection: some View {
+        Section(model.localization[.settingsCredentials]) {
+            ForEach(
+                [ComponentID("jellyfin"), ComponentID("transmission")],
+                id: \.rawValue
+            ) { id in
+                if let credential = model.runtime.webCredential(for: id) {
+                    LabeledContent {
+                        HStack(spacing: 8) {
+                            Text(
+                                revealedPasswords.contains(id.rawValue)
+                                    ? credential.password
+                                    : String(repeating: "•", count: 12)
+                            )
+                            .font(.callout.monospaced())
+                            .textSelection(.enabled)
+                            .privacySensitive()
+
+                            Button {
+                                togglePassword(id)
+                            } label: {
+                                Image(
+                                    systemName: revealedPasswords.contains(id.rawValue)
+                                        ? "eye.slash"
+                                        : "eye"
+                                )
+                            }
+                            .buttonStyle(.borderless)
+                            .help(
+                                model.localization[
+                                    revealedPasswords.contains(id.rawValue)
+                                        ? .settingsHidePassword
+                                        : .settingsShowPassword
+                                ]
+                            )
+                            .accessibilityLabel(
+                                Text(model.localization[
+                                    revealedPasswords.contains(id.rawValue)
+                                        ? .settingsHidePassword
+                                        : .settingsShowPassword
+                                ])
+                            )
+
+                            Button {
+                                copyPassword(credential.password)
+                            } label: {
+                                Image(systemName: "doc.on.doc")
+                            }
+                            .buttonStyle(.borderless)
+                            .help(model.localization[.settingsCopyPassword])
+                            .accessibilityLabel(Text(model.localization[.settingsCopyPassword]))
+                        }
+                    } label: {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(displayName(for: id))
+                            Text(
+                                "\(model.localization[.settingsUsername]): \(credential.username)"
+                            )
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        }
+                    }
+                }
+            }
+            Text(model.localization[.settingsCredentialsHint])
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    private func displayName(for id: ComponentID) -> String {
+        model.components.first { $0.componentID == id }?.displayName ?? id.rawValue
+    }
+
+    private func togglePassword(_ id: ComponentID) {
+        if revealedPasswords.contains(id.rawValue) {
+            revealedPasswords.remove(id.rawValue)
+        } else {
+            revealedPasswords.insert(id.rawValue)
+        }
+    }
+
+    private func copyPassword(_ password: String) {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(password, forType: .string)
+        model.notice = AppModel.Notice(
+            kind: .success,
+            text: model.localization[.settingsPasswordCopied]
+        )
     }
 
     private var loggingSection: some View {

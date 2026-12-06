@@ -51,7 +51,7 @@ struct ProvisioningPlan: Sendable {
                 ProvisioningSecretKey.jellyfinAdminPassword,
                 kind: .password
             )
-            try await client.ensureWizard(adminName: "admin", password: password)
+            try await client.ensureWizard(adminName: ProvisioningAccount.jellyfinUsername, password: password)
         }
 
         let apiKey = ProvisioningStep(id: "jellyfin.api-key") { _ in
@@ -67,7 +67,7 @@ struct ProvisioningPlan: Sendable {
                         "Jellyfin admin password was not found"
                     ))
             }
-            let token = try await client.authenticate(username: "admin", password: password)
+            let token = try await client.authenticate(username: ProvisioningAccount.jellyfinUsername, password: password)
             let key = try await client.findOrCreateAPIKey(
                 appName: "MediaStack",
                 userToken: token
@@ -216,7 +216,7 @@ struct ProvisioningPlan: Sendable {
                 "port": .number(Double(preparation.port(for: ComponentID("transmission")))),
                 "useSsl": false,
                 "urlBase": "/transmission/",
-                "username": "mediastack",
+                "username": .string(ProvisioningAccount.transmissionUsername),
                 "password": .string(transmissionPassword),
                 "addPaused": false,
             ]
@@ -247,7 +247,7 @@ struct ProvisioningPlan: Sendable {
                 }
                 let client = TransmissionClient(
                     port: preparation.port(for: ComponentID("transmission")),
-                    username: "mediastack",
+                    username: ProvisioningAccount.transmissionUsername,
                     password: password
                 )
                 let paths = ProvisioningPaths(settings: context.settings, layout: context.layout)
@@ -457,7 +457,7 @@ struct ProvisioningPlan: Sendable {
                 try await client.loginWithJellyfin(
                     hostname: "127.0.0.1",
                     port: preparation.port(for: ComponentID("jellyfin")),
-                    username: "admin",
+                    username: ProvisioningAccount.jellyfinUsername,
                     password: password
                 )
             }
