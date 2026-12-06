@@ -124,7 +124,7 @@ if [[ -d "$resources/Tools/ffmpeg" ]]; then
             ffmpeg) ffmpeg_count=$((ffmpeg_count + 1)) ;;
             ffprobe) ffprobe_count=$((ffprobe_count + 1)) ;;
         esac
-    done < <(/usr/bin/find "$resources/Tools/ffmpeg" -type f -perm -111 -print)
+    done < <(/usr/bin/find "$resources/Tools/ffmpeg" -type f -perm -u+x -print)
 fi
 [[ "$ffmpeg_count" -gt 0 ]] || fail "missing bundled ffmpeg"
 [[ "$ffprobe_count" -gt 0 ]] || fail "missing bundled ffprobe"
@@ -157,7 +157,7 @@ while IFS= read -r file; do
             || fail "$file: not signed"
     fi
 done < <(/usr/bin/find "$app" -type f \
-    \( -perm -111 -o -name '*.dylib' -o -name '*.so' -o -name '*.node' \) -print)
+    \( -perm -u+x -o -name '*.dylib' -o -name '*.so' -o -name '*.node' \) -print)
 
 [[ "$macho_count" -gt 0 ]] || fail "no Mach-O payload found in the bundle"
 

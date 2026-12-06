@@ -78,7 +78,7 @@ while IFS= read -r file; do
     sign_one "$file"
     macho_count=$((macho_count + 1))
 done < <(/usr/bin/find "$app/Contents" -type f \
-    \( -perm -111 -o -name '*.dylib' -o -name '*.so' -o -name '*.node' \) -print \
+    \( -perm -u+x -o -name '*.dylib' -o -name '*.so' -o -name '*.node' \) -print \
     | /usr/bin/awk -F/ '{ print NF "\t" $0 }' \
     | /usr/bin/sort -rn \
     | /usr/bin/cut -f2-)

@@ -106,7 +106,7 @@ while IFS=$'\t' read -r id version directory executable url sha256; do
         is_macho "$file" || continue
         check_macho "$file" "$id: ${file#"$dest"/}" 0
     done < <(/usr/bin/find "$dest" -type f \
-        \( -name '*.node' -o -name '*.so' -o -name '*.dylib' -o -perm -111 \) \
+        \( -name '*.node' -o -name '*.so' -o -name '*.dylib' -o -perm -u+x \) \
         | /usr/bin/sort)
 
     if [[ -n "$url" && -n "$sha256" ]]; then

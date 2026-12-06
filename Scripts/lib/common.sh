@@ -220,7 +220,7 @@ ms_adhoc_sign_tree() {
             || ms_die "ad-hoc signing failed: $file"
         count=$((count + 1))
     done < <(/usr/bin/find "$dir" -type f \
-        \( -perm -111 -o -name '*.so' -o -name '*.dylib' -o -name '*.node' \))
+        \( -perm -u+x -o -name '*.so' -o -name '*.dylib' -o -name '*.node' \))
 
     if [[ "$count" -gt 0 ]]; then
         ms_step "ad-hoc signed $count Mach-O file(s) in $(basename "$dir")"

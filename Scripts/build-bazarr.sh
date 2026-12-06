@@ -101,6 +101,10 @@ exec "$PY" -s "$DIR/app/bazarr.py" "$@"
 LAUNCHER
 /bin/chmod 755 "$dest/bazarr"
 
+# Bazarr ships an x86_64 unrar under bin/MacOSX/arm64 and dies at startup on
+# Apple Silicon without Rosetta. Replace it with a native build before signing.
+"$MS_SCRIPTS_DIR/build-unrar.sh"
+
 ms_adhoc_sign_tree "$dest"
 
 tmp_config="$(/usr/bin/mktemp -d "${TMPDIR:-/tmp}/bazarr-config.XXXXXX")"
