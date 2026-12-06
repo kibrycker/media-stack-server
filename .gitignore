@@ -6,3 +6,5 @@ Vendor/
 DerivedData/
 .idea/
 build/
+
+xcuserdata/
