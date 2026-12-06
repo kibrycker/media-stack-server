@@ -272,7 +272,7 @@
       "defaultPort": 5055,
       "health": {
         "kind": "http",
-        "path": "/api/v1/status",
+        "path": "/api/v1/status/appdata",
         "expectedStatus": 200,
         "timeoutSeconds": 120,
         "intervalSeconds": 2

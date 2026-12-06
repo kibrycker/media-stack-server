@@ -63,6 +63,31 @@ if [[ ! -d "$dest/lib" || "${MS_FORCE:-0}" == "1" ]]; then
     /bin/rm -rf "$dest/lib/bin"
 fi
 
+# Bazarr blocks its own startup on GitHub/CDN calls: announcements are fetched
+# twice and release info twice, each with a 15-30 s timeout. Without internet -
+# a normal state for a media server - those waits alone exceed the readiness
+# budget. Make them fail fast; they only feed an announcement banner and an
+# update badge.
+/usr/bin/python3 - "$dest/app" <<'PY'
+import pathlib
+import sys
+
+app = pathlib.Path(sys.argv[1])
+patches = [
+    (app / "bazarr/app/announcements.py", "timeout=30", "timeout=(2, 5)", 2),
+    (app / "bazarr/app/check_update.py", "timeout=15", "timeout=(2, 5)", 1),
+]
+for path, old, new, expected in patches:
+    text = path.read_text(encoding="utf-8")
+    if new in text:
+        continue
+    count = text.count(old)
+    if count != expected:
+        raise SystemExit(f"{path.name}: expected {expected} x '{old}', found {count}")
+    path.write_text(text.replace(old, new), encoding="utf-8")
+    print(f"patched {path.name}: {count} x {old} -> {new}")
+PY
+
 cat > "$dest/bazarr" <<'LAUNCHER'
 #!/bin/sh
 set -eu
@@ -106,7 +131,7 @@ export PYTHONNOUSERSITE=1
 export PYTHONDONTWRITEBYTECODE=1
 export PYTHONPATH="$DIR/lib${PYTHONPATH:+:$PYTHONPATH}"
 
-exec "$PY" -s "$DIR/app/bazarr.py" "$@"
+exec "$PY" -u -s "$DIR/app/bazarr.py" "$@"
 LAUNCHER
 /bin/chmod 755 "$dest/bazarr"
 

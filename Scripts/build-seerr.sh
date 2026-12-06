@@ -140,6 +140,54 @@ else
     ms_step "staged ${dest#$MS_ROOT/}/app"
 fi
 
+# Seerr talks to api.github.com for its version badge. With no internet - a
+# normal state for a media server - axios has no timeout here and the request
+# can hang for over a minute, which stalls the UI and the /status endpoint.
+# Give the GitHub client a bounded timeout and stop checking for updates on
+# fresh installs; the user can still enable the check in settings.
+/usr/bin/python3 - "$dest/app" <<'PY'
+import pathlib
+import sys
+
+app = pathlib.Path(sys.argv[1])
+patches = [
+    (app / "dist/lib/settings/index.js", "versionCheck: true,", "versionCheck: false,", 1),
+    (
+        app / "dist/api/github.js",
+        "            nodeCache: cache_1.default.getCache('github').data,\n        });",
+        "            nodeCache: cache_1.default.getCache('github').data,\n            timeout: 10000,\n        });",
+        1,
+    ),
+    (
+        app / "dist/utils/customProxyAgent.js",
+        "await axios_1.default.head('https://www.google.com', { timeout: 5000 });",
+        "await axios_1.default.head('https://www.google.com', {\n            timeout: 5000,\n            signal: AbortSignal.timeout(5000),\n        });",
+        1,
+    ),
+    (
+        app / "dist/api/github.js",
+        "            const data = await this.get('/repos/seerr-team/seerr/releases', {\n                params: {\n                    per_page: take,\n                },\n            });",
+        "            const data = await this.get('/repos/seerr-team/seerr/releases', {\n                params: {\n                    per_page: take,\n                },\n                signal: AbortSignal.timeout(10000),\n            });",
+        1,
+    ),
+    (
+        app / "dist/api/github.js",
+        "            const data = await this.get('/repos/seerr-team/seerr/commits', {\n                params: {\n                    per_page: take,\n                    branch,\n                },\n            });",
+        "            const data = await this.get('/repos/seerr-team/seerr/commits', {\n                params: {\n                    per_page: take,\n                    branch,\n                },\n                signal: AbortSignal.timeout(10000),\n            });",
+        1,
+    ),
+]
+for path, old, new, expected in patches:
+    text = path.read_text(encoding="utf-8")
+    if new in text:
+        continue
+    count = text.count(old)
+    if count != expected:
+        raise SystemExit(f"{path.name}: expected {expected} x match, found {count}")
+    path.write_text(text.replace(old, new), encoding="utf-8")
+    print(f"patched {path.name}")
+PY
+
 # Some npm packages ship prebuilt native modules for every OS and architecture.
 # The bundle is arm64-only, so non-matching macOS prebuilds are dead weight and
 # would fail the portability audit.
@@ -180,7 +228,7 @@ LAUNCHER
 
 ms_adhoc_sign_tree "$dest"
 
-ms_smoke_http 5055 /api/v1/status 300 "200" "$dest/seerr"
+ms_smoke_http 5055 /api/v1/status/appdata 300 "200" "$dest/seerr"
 
 ms_lock_component seerr "$VERSION" "seerr/$VERSION" "$URL" "$sha256" archive
 

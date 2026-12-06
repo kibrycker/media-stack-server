@@ -128,7 +128,7 @@ SOLVER_CACHE_DIR="$MEDIASTACK_CACHE_DIR/playwright"
 /bin/mkdir -p "$SOLVER_CACHE_DIR"
 export INVISIBLE_PLAYWRIGHT_CACHE_DIR="$SOLVER_CACHE_DIR"
 
-exec "$PY" -s "$DIR/app/main.py" "$@"
+exec "$PY" -u -s "$DIR/app/main.py" "$@"
 LAUNCHER
 /bin/chmod 755 "$dest/solver"
 
