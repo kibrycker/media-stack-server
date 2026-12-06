@@ -92,6 +92,15 @@ for base in "$ROOT/Tools" "$ROOT/tools"; do
     fi
 done
 
+# Bazarr looks up unrar on PATH first and then skips the checksum/download
+# path in utilities/binaries.py. The bundled arm64 unrar lives inside the
+# component; putting it first keeps Bazarr from re-downloading the upstream
+# x86_64 build, which cannot run without Rosetta.
+UNRAR_DIR="$DIR/app/bin/MacOSX/arm64/unrar"
+if [ -d "$UNRAR_DIR" ]; then
+    PATH="$UNRAR_DIR:$PATH"
+fi
+
 export PATH
 export PYTHONNOUSERSITE=1
 export PYTHONDONTWRITEBYTECODE=1

@@ -100,33 +100,31 @@ if [[ ! -f "$archive" ]]; then
 fi
 ms_lock_add_artifact bazarr "$URL" "$(ms_sha256 "$archive")" archive
 
-# Bazarr rejects a local binary whose md5 differs from binaries.json and would
-# download the upstream x86_64 build into the bundle. Pin the checksum of the
-# binary we just staged.
-/usr/bin/python3 - "$MS_COMPONENTS_DIR/bazarr/$bazarr_version/app/bazarr/utilities/binaries.json" "$binary" <<'PY'
-import hashlib
+# Bazarr.rejects a local binary whose md5 differs from binaries.json and would
+# download the upstream x86_64 build into the bundle. The checksum cannot be
+# pinned reliably: every codesign pass rewrites the binary and changes its md5.
+# Drop the arm64 entry instead and let the launcher put the bundled directory
+# on PATH - utilities/binaries.py checks PATH before consulting this file.
+/usr/bin/python3 - "$MS_COMPONENTS_DIR/bazarr/$bazarr_version/app/bazarr/utilities/binaries.json" <<'PY'
 import json
 import pathlib
 import sys
 
 manifest = pathlib.Path(sys.argv[1])
-binary = pathlib.Path(sys.argv[2])
-digest = hashlib.md5(binary.read_bytes()).hexdigest()
-
 data = json.loads(manifest.read_text(encoding="utf-8"))
-matches = [
+kept = [
     item for item in data
-    if item.get("system") == "MacOSX"
-    and item.get("machine") == "arm64"
-    and item.get("name") == "unrar"
+    if not (
+        item.get("system") == "MacOSX"
+        and item.get("machine") == "arm64"
+        and item.get("name") == "unrar"
+    )
 ]
-if not matches:
-    raise SystemExit(f"no MacOSX/arm64/unrar entry in {manifest}")
-for item in matches:
-    item["checksum"] = digest
-
-manifest.write_text(json.dumps(data, indent=4) + "\n", encoding="utf-8")
-print(digest)
+if len(kept) == len(data):
+    print("no MacOSX/arm64/unrar entry to drop")
+else:
+    manifest.write_text(json.dumps(kept, indent=4) + "\n", encoding="utf-8")
+    print(f"dropped {len(data) - len(kept)} MacOSX/arm64/unrar entry")
 PY
 
 ms_log "done"
