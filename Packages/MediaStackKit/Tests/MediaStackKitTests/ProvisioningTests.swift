@@ -225,6 +225,54 @@ final class ProvisioningTests: XCTestCase {
         }
     }
 
+    // MARK: - Seerr setup
+
+    func testSeerrEnablesOnlyDisabledLibraries() {
+        let settings: JSONValue = .object([
+            "libraries": .array([
+                .object(["id": .string("a"), "enabled": .bool(false)]),
+                .object(["id": .string("b"), "enabled": .bool(true)]),
+                .object(["id": .string("c")]),
+                .object(["enabled": .bool(false)]),
+            ]),
+        ])
+
+        XCTAssertEqual(SeerrClient.libraryIDsToEnable(in: settings), ["a", "c"])
+    }
+
+    func testSeerrReadsInitializedFlagAndEnabledLibraryCount() throws {
+        let dataDirectory = root.appendingPathComponent("seerr", isDirectory: true)
+        try FileManager.default.createDirectory(
+            at: dataDirectory,
+            withIntermediateDirectories: true
+        )
+        let settings: JSONValue = .object([
+            "public": .object(["initialized": .bool(true)]),
+            "jellyfin": .object([
+                "libraries": .array([
+                    .object(["id": .string("a"), "enabled": .bool(true)]),
+                    .object(["id": .string("b"), "enabled": .bool(false)]),
+                ]),
+            ]),
+        ])
+        try JSONEncoder().encode(settings).write(
+            to: dataDirectory.appendingPathComponent("settings.json")
+        )
+
+        let client = SeerrClient(port: 5055, dataDirectory: dataDirectory)
+        XCTAssertTrue(client.isInitialized())
+        XCTAssertEqual(client.enabledJellyfinLibraryCount(), 1)
+    }
+
+    func testSeerrWithoutSettingsFileIsNotInitialized() {
+        let client = SeerrClient(
+            port: 5055,
+            dataDirectory: root.appendingPathComponent("missing", isDirectory: true)
+        )
+        XCTAssertFalse(client.isInitialized())
+        XCTAssertEqual(client.enabledJellyfinLibraryCount(), 0)
+    }
+
     func testWebAccessExposesOnlyLoginComponents() {
         let transmission = ProvisioningAccount.webAccess(for: ComponentID("transmission"))
         XCTAssertEqual(transmission?.username, "mediastack")

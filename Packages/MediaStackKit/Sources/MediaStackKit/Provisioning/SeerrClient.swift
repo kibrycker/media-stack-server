@@ -3,6 +3,7 @@ import Foundation
 enum SeerrError: Error, LocalizedError {
     case apiKeyMissing
     case loginFailed(String)
+    case noJellyfinLibraries
 
     var errorDescription: String? {
         switch self {
@@ -15,6 +16,11 @@ enum SeerrError: Error, LocalizedError {
             return MSLocalization.text(
                 "Не удалось войти в Seerr: \(message)",
                 "Failed to sign in to Seerr: \(message)"
+            )
+        case .noJellyfinLibraries:
+            return MSLocalization.text(
+                "Seerr не увидел библиотеки Jellyfin",
+                "Seerr did not see any Jellyfin libraries"
             )
         }
     }
@@ -47,6 +53,21 @@ struct SeerrClient: Sendable {
 
     func jellyfinSettings() throws -> JSONValue? {
         try readSettings()?["jellyfin"]
+    }
+
+    /// `true` once Seerr's first-run wizard has been completed.
+    func isInitialized() -> Bool {
+        guard let settings = try? readSettings() else { return false }
+        return settings["public"]?["initialized"]?.boolValue == true
+    }
+
+    /// Number of Jellyfin libraries Seerr has selected for scanning.
+    func enabledJellyfinLibraryCount() -> Int {
+        guard let settings = try? readSettings(),
+              let jellyfin = settings["jellyfin"] else { return 0 }
+        return (jellyfin["libraries"]?.arrayValue ?? [])
+            .filter { $0["enabled"]?.boolValue == true }
+            .count
     }
 
     private func readSettings() throws -> JSONValue? {
@@ -83,6 +104,86 @@ struct SeerrClient: Sendable {
         )
         guard result.isSuccess else {
             throw SeerrError.loginFailed(result.text())
+        }
+    }
+
+    /// Finishes the part of Seerr's first-run wizard that its API login leaves
+    /// open: selecting the Jellyfin libraries and marking setup as complete.
+    ///
+    /// Without this Seerr keeps `mediaServerType` but no enabled library, so
+    /// the web wizard jumps to "Configure Media Server" and cannot continue.
+    func completeJellyfinSetup(apiKey: String) async throws {
+        var settings = try await jellyfinSettings(apiKey: apiKey)
+        if settings["libraries"]?.arrayValue?.isEmpty != false {
+            try await syncJellyfinLibraries(apiKey: apiKey)
+            settings = try await jellyfinSettings(apiKey: apiKey)
+        }
+
+        let libraries = settings["libraries"]?.arrayValue ?? []
+        guard !libraries.isEmpty else {
+            throw SeerrError.noJellyfinLibraries
+        }
+
+        for id in Self.libraryIDsToEnable(in: settings) {
+            try await setJellyfinLibrary(id: id, enabled: true, apiKey: apiKey)
+        }
+        try await markInitialized(apiKey: apiKey)
+    }
+
+    /// Library identifiers that still need to be enabled.
+    static func libraryIDsToEnable(in settings: JSONValue) -> [String] {
+        (settings["libraries"]?.arrayValue ?? []).compactMap { library in
+            guard let id = library["id"]?.stringValue,
+                  !id.isEmpty,
+                  library["enabled"]?.boolValue != true else { return nil }
+            return id
+        }
+    }
+
+    func jellyfinSettings(apiKey: String) async throws -> JSONValue {
+        try await get("/api/v1/settings/jellyfin", apiKey: apiKey)
+    }
+
+    func syncJellyfinLibraries(apiKey: String) async throws {
+        let result = try await client.request(
+            "POST",
+            path: "/api/v1/settings/jellyfin/library/sync",
+            headers: ["X-API-Key": apiKey]
+        )
+        guard result.isSuccess else {
+            throw HTTPError.status(code: result.status, body: result.text())
+        }
+    }
+
+    func setJellyfinLibrary(
+        id: String,
+        enabled: Bool,
+        apiKey: String
+    ) async throws {
+        let result = try await client.request(
+            "PUT",
+            path: "/api/v1/settings/jellyfin/library/\(id)",
+            headers: [
+                "Content-Type": "application/json",
+                "X-API-Key": apiKey,
+            ],
+            body: try JSONEncoder().encode(
+                JSONValue.object(["enabled": .bool(enabled)])
+            )
+        )
+        guard result.isSuccess else {
+            throw HTTPError.status(code: result.status, body: result.text())
+        }
+    }
+
+    func markInitialized(apiKey: String) async throws {
+        let result = try await client.request(
+            "POST",
+            path: "/api/v1/settings/initialize",
+            headers: ["X-API-Key": apiKey]
+        )
+        guard result.isSuccess else {
+            throw HTTPError.status(code: result.status, body: result.text())
         }
     }
 

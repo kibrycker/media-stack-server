@@ -438,7 +438,10 @@ struct ProvisioningPlan: Sendable {
         let preparation = self.preparation
         let id = ComponentID("seerr")
 
-        let jellyfin = ProvisioningStep(id: "seerr.jellyfin") { context in
+        // Both step ids run the same idempotent closure. `seerr.setup` is new:
+        // ledgers written by older builds already mark `seerr.jellyfin` as
+        // completed, so the new step is what finishes setup on upgrade.
+        let configureJellyfin: @Sendable (ProvisioningContext) async throws -> Void = { context in
             let client = SeerrClient(
                 port: preparation.port(for: id),
                 dataDirectory: context.layout.dataDirectory(id)
@@ -477,7 +480,19 @@ struct ProvisioningPlan: Sendable {
                 key,
                 for: ProvisioningSecretKey.seerrAPIKey
             )
+            // The API login only fills `settings.jellyfin`; the web wizard
+            // still needs enabled libraries and the initialized flag.
+            try await client.completeJellyfinSetup(apiKey: key)
         }
+
+        let jellyfin = ProvisioningStep(
+            id: "seerr.jellyfin",
+            run: configureJellyfin
+        )
+        let setup = ProvisioningStep(
+            id: "seerr.setup",
+            run: configureJellyfin
+        )
 
         let arrServers = ProvisioningStep(id: "seerr.arr") { context in
             guard let seerrKey = try preparation.secrets.value(
@@ -534,7 +549,7 @@ struct ProvisioningPlan: Sendable {
             }
         }
 
-        return [jellyfin, arrServers]
+        return [jellyfin, setup, arrServers]
     }
 }
 

@@ -140,7 +140,7 @@ struct IntegrationMap: Sendable {
                 source: seerr,
                 target: jellyfin,
                 owner: seerr,
-                stepID: "seerr.jellyfin"
+                stepID: "seerr.setup"
             ),
             IntegrationLink(
                 id: "seerr.sonarr",
@@ -477,6 +477,18 @@ struct IntegrationInspector: Sendable {
             return .broken(MSLocalization.text(
                 "Seerr не получил API-ключ Jellyfin",
                 "Seerr did not receive the Jellyfin API key"
+            ))
+        }
+        guard client.isInitialized() else {
+            return .broken(MSLocalization.text(
+                "Настройка Seerr не завершена",
+                "Seerr setup is not complete"
+            ))
+        }
+        guard client.enabledJellyfinLibraryCount() > 0 else {
+            return .broken(MSLocalization.text(
+                "В Seerr не выбрана ни одна библиотека Jellyfin",
+                "No Jellyfin libraries are enabled in Seerr"
             ))
         }
         return .ok
