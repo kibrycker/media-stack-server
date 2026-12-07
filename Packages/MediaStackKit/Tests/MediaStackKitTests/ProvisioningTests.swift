@@ -146,6 +146,40 @@ final class ProvisioningTests: XCTestCase {
         XCTAssertEqual(entries, ["jellyfin", "sonarr"])
     }
 
+    func testNewStepRunsWhenLegacyStepsAreAlreadyCompleted() async throws {
+        let log = StepLog()
+        let layout = TestSupport.makeLayout(root: root)
+        let store = ProvisioningLedgerStore(
+            fileURL: layout.stateDirectory.appendingPathComponent("provisioning.json")
+        )
+        try store.save(ProvisioningLedger(components: [
+            "seerr": ProvisioningProgress(
+                completedSteps: ["seerr.jellyfin"],
+                completedAt: Date()
+            ),
+        ]))
+        let engine = try ProvisioningEngine(
+            catalog: try TestSupport.makeCatalog([
+                TestSupport.makeManifest(id: "seerr", port: 5055),
+            ]),
+            layout: layout,
+            settings: .defaults(),
+            secrets: InMemorySecretStore(),
+            store: store,
+            steps: [
+                ComponentID("seerr"): [
+                    step("seerr.jellyfin", log),
+                    step("seerr.setup", log),
+                ],
+            ]
+        )
+
+        let outcome = await engine.provision(ComponentID("seerr"))
+        XCTAssertEqual(outcome, .completed(executed: 1))
+        let entries = await log.snapshot()
+        XCTAssertEqual(entries, ["seerr.setup"])
+    }
+
     // MARK: - Schema templates
 
     func testSchemaTemplateSelectsOnlyMatchingImplementation() throws {
