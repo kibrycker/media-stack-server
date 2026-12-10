@@ -95,6 +95,12 @@ run_step "Release build" \
 built_app="$derived/Build/Products/Release/MediaStackServer.app"
 [[ -d "$built_app" ]] || ms_die "release build did not produce $built_app"
 
+if [[ -n "$version" ]]; then
+    # MARKETING_VERSION from the project is the default; MS_VERSION overrides it.
+    /usr/bin/plutil -replace CFBundleShortVersionString -string "$version" \
+        "$built_app/Contents/Info.plist"
+fi
+
 /bin/rm -rf "$app"
 /usr/bin/ditto "$built_app" "$app"
 

@@ -17,6 +17,9 @@ struct SupervisorConfiguration: Sendable {
     var executables: [ComponentID: URL]
     var ports: [ComponentID: Int]
     var environment: [String: String]
+    /// Per-component overrides. Used for values that must never leak into other
+    /// processes, such as the solver's proxy credentials.
+    var componentEnvironment: [ComponentID: [String: String]]
     var autoStart: [ComponentID: Bool]
     var autoRestart: [ComponentID: Bool]
     var restartPolicy: RestartPolicy
@@ -36,6 +39,7 @@ struct SupervisorConfiguration: Sendable {
         executables: [ComponentID: URL],
         ports: [ComponentID: Int],
         environment: [String: String] = [:],
+        componentEnvironment: [ComponentID: [String: String]] = [:],
         autoStart: [ComponentID: Bool] = [:],
         autoRestart: [ComponentID: Bool] = [:],
         restartPolicy: RestartPolicy = RestartPolicy(),
@@ -51,6 +55,7 @@ struct SupervisorConfiguration: Sendable {
         self.executables = executables
         self.ports = ports
         self.environment = environment
+        self.componentEnvironment = componentEnvironment
         self.autoStart = autoStart
         self.autoRestart = autoRestart
         self.restartPolicy = restartPolicy
@@ -69,6 +74,7 @@ struct SupervisorConfiguration: Sendable {
 /// crash detection, bounded auto-restart and guaranteed termination on quit.
 actor ProcessSupervisor {
     private let configuration: SupervisorConfiguration
+    private var componentEnvironment: [ComponentID: [String: String]]
     private var processes: [ComponentID: SupervisedProcess] = [:]
     private var monitorTasks: [ComponentID: Task<Void, Never>] = [:]
     private var restartTasks: [ComponentID: Task<Void, Never>] = [:]
@@ -81,6 +87,7 @@ actor ProcessSupervisor {
 
     init(configuration: SupervisorConfiguration) {
         self.configuration = configuration
+        self.componentEnvironment = configuration.componentEnvironment
         for manifest in configuration.catalog.components {
             let id = manifest.componentID
             let port = configuration.ports[id] ?? manifest.defaultPort
@@ -105,6 +112,19 @@ actor ProcessSupervisor {
 
     func removeObserver(_ token: UUID) {
         observers.removeValue(forKey: token)
+    }
+
+    /// Replaces the environment overrides for one component. The next spawn
+    /// picks them up; already running processes keep their environment.
+    func updateComponentEnvironment(
+        _ environment: [String: String],
+        for id: ComponentID
+    ) {
+        if environment.isEmpty {
+            componentEnvironment.removeValue(forKey: id)
+        } else {
+            componentEnvironment[id] = environment
+        }
     }
 
     func status(for id: ComponentID) -> ComponentStatus {
@@ -564,6 +584,9 @@ actor ProcessSupervisor {
             environment[key] = expand(template: value, id: id, port: port)
         }
         for (key, value) in configuration.environment {
+            environment[key] = expand(template: value, id: id, port: port)
+        }
+        for (key, value) in componentEnvironment[id] ?? [:] {
             environment[key] = expand(template: value, id: id, port: port)
         }
         return environment

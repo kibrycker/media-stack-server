@@ -1,12 +1,14 @@
+import AppKit
 import SwiftUI
 
 @main
 struct MyApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+    @Environment(\.openWindow) private var openWindow
     @State private var model = AppModel()
 
     var body: some Scene {
-        WindowGroup {
+        Window(model.localization[.appName], id: "main") {
             ContentView(model: model)
         }
         .commands {
@@ -15,6 +17,15 @@ struct MyApp: App {
                     model.checkForAppUpdateWithSparkle()
                 }
                 .disabled(!model.canUseSparkleUpdater)
+            }
+
+            CommandGroup(replacing: .appSettings) {
+                Button(model.localization[.sidebarSettings]) {
+                    model.openSettings()
+                    openWindow(id: "main")
+                    NSApp.activate(ignoringOtherApps: true)
+                }
+                .keyboardShortcut(",", modifiers: .command)
             }
 
             CommandMenu(model.localization[.menuServer]) {
@@ -42,11 +53,6 @@ struct MyApp: App {
                 }
                 .keyboardShortcut("k", modifiers: [.command, .shift])
             }
-        }
-
-        Settings {
-            SettingsView(model: model)
-                .frame(minWidth: 660, minHeight: 540)
         }
     }
 }

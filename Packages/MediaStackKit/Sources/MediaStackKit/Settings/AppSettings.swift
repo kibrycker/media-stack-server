@@ -18,6 +18,12 @@ enum LogLevel: String, Codable, Sendable, CaseIterable, Comparable {
     static func < (lhs: LogLevel, rhs: LogLevel) -> Bool {
         lhs.rank < rhs.rank
     }
+
+    /// Levels displayed for a configured minimum level. A `warning` setting
+    /// shows errors and warnings, while `debug` shows everything.
+    static func visible(upTo level: LogLevel) -> Set<LogLevel> {
+        Set(allCases.filter { $0 <= level })
+    }
 }
 
 struct LoggingSettings: Codable, Sendable, Equatable {
@@ -27,7 +33,7 @@ struct LoggingSettings: Codable, Sendable, Equatable {
     var redactSecrets: Bool
 
     init(
-        level: LogLevel = .info,
+        level: LogLevel = .warning,
         maxFileSizeBytes: Int = 10 * 1024 * 1024,
         maxFiles: Int = 5,
         redactSecrets: Bool = true
@@ -71,9 +77,121 @@ struct NetworkSettings: Codable, Sendable, Equatable {
     }
 }
 
+/// Outbound proxy used only by the solver's browser engine. The password is
+/// deliberately absent: it lives in the Keychain.
+struct ProxySettings: Codable, Sendable, Equatable {
+    var enabled: Bool
+    var server: String
+    var username: String
+
+    init(enabled: Bool = false, server: String = "", username: String = "") {
+        self.enabled = enabled
+        self.server = server
+        self.username = username
+    }
+
+    /// Returns the normalized issues for the proxy fields. `AppSettings.validate`
+    /// exposes them with the `proxy.server` and `proxy.username` field names.
+    func validate() -> [(field: String, message: String)] {
+        guard enabled else { return [] }
+
+        var issues: [(field: String, message: String)] = []
+        let address = server.trimmingCharacters(in: .whitespacesAndNewlines)
+        let allowedSchemes = ["http", "https", "socks5"]
+
+        if address.isEmpty {
+            issues.append((
+                "proxy.server",
+                MSLocalization.text(
+                    "Укажите адрес прокси в формате http://host:port",
+                    "Enter the proxy address in the http://host:port format"
+                )
+            ))
+        } else if let components = URLComponents(string: address) {
+            let scheme = components.scheme?.lowercased() ?? ""
+            if !allowedSchemes.contains(scheme) {
+                issues.append((
+                    "proxy.server",
+                    MSLocalization.text(
+                        "Поддерживаются схемы http, https и socks5",
+                        "Supported schemes are http, https and socks5"
+                    )
+                ))
+            }
+            if components.user != nil || components.password != nil {
+                issues.append((
+                    "proxy.server",
+                    MSLocalization.text(
+                        "Логин и пароль укажите в отдельных полях, а не в адресе",
+                        "Enter the username and password in separate fields, not in the address"
+                    )
+                ))
+            }
+            if let host = components.host, host.isEmpty {
+                issues.append((
+                    "proxy.server",
+                    MSLocalization.text("В адресе нет хоста", "The address has no host")
+                ))
+            } else if components.host == nil {
+                issues.append((
+                    "proxy.server",
+                    MSLocalization.text("В адресе нет хоста", "The address has no host")
+                ))
+            }
+            if let port = components.port {
+                if Port(port) == nil {
+                    issues.append((
+                        "proxy.server",
+                        MSLocalization.text(
+                            "Порт должен быть в диапазоне 1...65535",
+                            "The port must be in the 1...65535 range"
+                        )
+                    ))
+                }
+            } else {
+                issues.append((
+                    "proxy.server",
+                    MSLocalization.text(
+                        "Укажите порт прокси явно",
+                        "Specify the proxy port explicitly"
+                    )
+                ))
+            }
+        } else {
+            issues.append((
+                "proxy.server",
+                MSLocalization.text(
+                    "Некорректный адрес прокси",
+                    "Invalid proxy address"
+                )
+            ))
+        }
+
+        if username.rangeOfCharacter(from: .controlCharacters) != nil {
+            issues.append((
+                "proxy.username",
+                MSLocalization.text(
+                    "Имя пользователя содержит недопустимые символы",
+                    "The username contains invalid characters"
+                )
+            ))
+        }
+        return issues
+    }
+}
+
+/// Browser used for every component web UI. `nil` means the macOS default.
+struct BrowserSettings: Codable, Sendable, Equatable {
+    var bundleIdentifier: String?
+
+    init(bundleIdentifier: String? = nil) {
+        self.bundleIdentifier = bundleIdentifier
+    }
+}
+
 /// Persisted application settings. Secrets never live here; they are stored in Keychain.
 struct AppSettings: Codable, Sendable, Equatable {
-    static let currentSchemaVersion = 2
+    static let currentSchemaVersion = 5
 
     var schemaVersion: Int
     var mediaDirectories: [String]
@@ -84,6 +202,8 @@ struct AppSettings: Codable, Sendable, Equatable {
     var logging: LoggingSettings
     var updates: UpdateSettings
     var network: NetworkSettings
+    var proxy: ProxySettings
+    var browser: BrowserSettings
 
     init(
         schemaVersion: Int = AppSettings.currentSchemaVersion,
@@ -94,7 +214,9 @@ struct AppSettings: Codable, Sendable, Equatable {
         autoStart: [String: Bool] = [:],
         logging: LoggingSettings = LoggingSettings(),
         updates: UpdateSettings = UpdateSettings(),
-        network: NetworkSettings = NetworkSettings()
+        network: NetworkSettings = NetworkSettings(),
+        proxy: ProxySettings = ProxySettings(),
+        browser: BrowserSettings = BrowserSettings()
     ) {
         self.schemaVersion = schemaVersion
         self.mediaDirectories = mediaDirectories
@@ -105,6 +227,8 @@ struct AppSettings: Codable, Sendable, Equatable {
         self.logging = logging
         self.updates = updates
         self.network = network
+        self.proxy = proxy
+        self.browser = browser
     }
 
     static func defaults() -> AppSettings { AppSettings() }
@@ -277,6 +401,10 @@ extension AppSettings {
                         "At least one log file is required"
                     ))
             )
+        }
+
+        for issue in proxy.validate() {
+            issues.append(SettingsIssue(field: issue.field, message: issue.message))
         }
 
         for component in network.lanComponents {

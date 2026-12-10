@@ -69,6 +69,14 @@ final class DiagnosticsTests: XCTestCase {
         XCTAssertTrue(output.contains("***"))
     }
 
+    func testSolverProxyPasswordIsInSecretInventory() {
+        XCTAssertTrue(
+            ProvisioningSecretKey.all.contains(
+                ProvisioningSecretKey.solverProxyPassword
+            )
+        )
+    }
+
     func testRedactorRemovesCredentialPatterns() {
         let redactor = SecretRedactor()
         let samples = [

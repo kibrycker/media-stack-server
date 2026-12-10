@@ -23,6 +23,34 @@ enum SettingsMigrations {
                 ]
             }
         },
+        SettingsMigration(fromVersion: 2) { object in
+            // v3 introduced the solver-only outbound proxy. Installations that
+            // never configured one keep talking to the network directly.
+            if object["proxy"] == nil {
+                object["proxy"] = [
+                    "enabled": false,
+                    "server": "",
+                    "username": "",
+                ]
+            }
+        },
+        SettingsMigration(fromVersion: 3) { object in
+            // v4 introduced the browser choice. A missing identifier means the
+            // system default browser, which is the previous behaviour.
+            if object["browser"] == nil {
+                object["browser"] = [String: Any]()
+            }
+        },
+        SettingsMigration(fromVersion: 4) { object in
+            // v5 changes the default log level from INFO to WARNING. The old
+            // schema cannot distinguish the default from a deliberate INFO
+            // choice, so INFO migrates once; explicit ERROR/DEBUG are kept.
+            if var logging = object["logging"] as? [String: Any],
+               (logging["level"] as? String)?.lowercased() == "info" {
+                logging["level"] = "warning"
+                object["logging"] = logging
+            }
+        },
     ]
     }
 }

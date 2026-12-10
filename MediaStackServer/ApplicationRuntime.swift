@@ -108,6 +108,15 @@ final class ApplicationRuntime {
                 withExtension: nil
             )
 
+            let solverID = ComponentID("solver")
+            let solverProxyPassword = try? secrets.secret(
+                for: ProvisioningSecretKey.solverProxyPassword
+            )
+            let solverEnvironment = SolverProxyEnvironment.make(
+                proxy: settings.proxy,
+                password: solverProxyPassword
+            )
+
             // The hook loads settings at spawn time, so a settings change is
             // picked up on the next start even before the engine is refreshed.
             let prepare: @Sendable (ComponentID, Int) throws -> Void = { id, port in
@@ -128,6 +137,9 @@ final class ApplicationRuntime {
                 executables: executables,
                 ports: ports,
                 environment: [:],
+                componentEnvironment: solverEnvironment.isEmpty
+                    ? [:]
+                    : [solverID: solverEnvironment],
                 autoStart: autoStart,
                 autoRestart: [:],
                 restartPolicy: RestartPolicy(),
@@ -254,6 +266,27 @@ final class ApplicationRuntime {
             return nil
         }
         return (access.username, password)
+    }
+
+    var hasSolverProxyPassword: Bool {
+        guard let value = try? secrets.secret(
+            for: ProvisioningSecretKey.solverProxyPassword
+        ) else {
+            return false
+        }
+        return !value.isEmpty
+    }
+
+    private func solverProxyEnvironment(
+        for settings: AppSettings
+    ) -> [String: String] {
+        let password = try? secrets.secret(
+            for: ProvisioningSecretKey.solverProxyPassword
+        )
+        return SolverProxyEnvironment.make(
+            proxy: settings.proxy,
+            password: password
+        )
     }
 
     func logURL(for id: ComponentID) -> URL? {
@@ -427,15 +460,44 @@ final class ApplicationRuntime {
 
     /// Persists settings and refreshes provisioning. Port and auto-start changes
     /// require a restart, because the supervisor binds ports when it spawns.
-    func apply(settings newSettings: AppSettings) async throws {
+    /// A proxy-only change restarts just the solver.
+    func apply(
+        settings newSettings: AppSettings,
+        proxyPassword: String? = nil,
+        clearProxyPassword: Bool = false
+    ) async throws {
         guard let settingsStore else {
             throw MediaStackError.permissionDenied(path: "settings.json")
         }
+        let previousSettings = settings
+        let previousPassword = try? secrets.secret(
+            for: ProvisioningSecretKey.solverProxyPassword
+        )
+        let proxyChanged = newSettings.proxy != previousSettings.proxy
+            || proxyPassword != nil
+            || clearProxyPassword
         let requiresRestart = newSettings.ports != settings.ports
             || newSettings.autoStart != settings.autoStart
             || newSettings.componentConfigDirectories != settings.componentConfigDirectories
 
-        try settingsStore.save(newSettings)
+        do {
+            if let proxyPassword, !proxyPassword.isEmpty {
+                try secrets.setSecret(
+                    proxyPassword,
+                    for: ProvisioningSecretKey.solverProxyPassword
+                )
+            } else if clearProxyPassword {
+                try secrets.removeSecret(
+                    for: ProvisioningSecretKey.solverProxyPassword
+                )
+            }
+            try settingsStore.save(newSettings)
+        } catch {
+            if proxyChanged {
+                restoreProxyPassword(previousPassword)
+            }
+            throw error
+        }
         settings = newSettings
 
         if let preparation {
@@ -460,6 +522,42 @@ final class ApplicationRuntime {
             configuredCatalog = nil
             _ = build(catalog: catalog, bundle: bundle)
             await startAllAndProvision()
+            return
+        }
+
+        guard proxyChanged, let supervisor else { return }
+        let solverID = ComponentID("solver")
+        await supervisor.updateComponentEnvironment(
+            solverProxyEnvironment(for: newSettings),
+            for: solverID
+        )
+        guard await supervisor.status(for: solverID).state.isRunning else { return }
+
+        do {
+            try await supervisor.restart(solverID)
+        } catch {
+            try? settingsStore.save(previousSettings)
+            settings = previousSettings
+            restoreProxyPassword(previousPassword)
+            await supervisor.updateComponentEnvironment(
+                solverProxyEnvironment(for: previousSettings),
+                for: solverID
+            )
+            try? await supervisor.restart(solverID)
+            throw SolverProxyError.applyFailed(error.localizedDescription)
+        }
+    }
+
+    private func restoreProxyPassword(_ password: String?) {
+        if let password, !password.isEmpty {
+            try? secrets.setSecret(
+                password,
+                for: ProvisioningSecretKey.solverProxyPassword
+            )
+        } else {
+            try? secrets.removeSecret(
+                for: ProvisioningSecretKey.solverProxyPassword
+            )
         }
     }
 

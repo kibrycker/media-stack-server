@@ -58,11 +58,6 @@ struct ContentView: View {
                 Label(model.localization[item.key], systemImage: item.systemImage)
                     .tag(item)
             }
-            Section {
-                SettingsLink {
-                    Label(model.localization[.sidebarSettings], systemImage: "gearshape")
-                }
-            }
         }
         .listStyle(.sidebar)
         .navigationSplitViewColumnWidth(min: 188, ideal: 210, max: 260)
@@ -107,6 +102,8 @@ struct ContentView: View {
                 .task { model.refreshBackups() }
         case .logs:
             LogsView(model: model)
+        case .settings:
+            SettingsView(model: model)
         }
     }
 }

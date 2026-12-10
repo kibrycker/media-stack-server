@@ -78,6 +78,7 @@ enum L10nKey: String, CaseIterable {
     case settingsLANComponents
     case settingsLogging
     case settingsLogLevel
+    case settingsLogLevelHint
     case settingsMaxFileSize
     case settingsMaxFiles
     case settingsRedact
@@ -99,6 +100,20 @@ enum L10nKey: String, CaseIterable {
     case settingsHidePassword
     case settingsCopyPassword
     case settingsPasswordCopied
+    case settingsSolverProxy
+    case settingsProxyEnabled
+    case settingsProxyServer
+    case settingsProxyUsername
+    case settingsProxyPassword
+    case settingsProxyPasswordPlaceholder
+    case settingsProxyPasswordSaved
+    case settingsProxyRemovePassword
+    case settingsProxyClearPending
+    case settingsProxyHint
+    case settingsBrowser
+    case settingsBrowserDefault
+    case settingsBrowserHint
+    case settingsBrowserMissing
 
     case onboardingTitle
     case onboardingWelcomeTitle
@@ -315,6 +330,12 @@ final class Localization {
         .settingsLANComponents: ("Компоненты в локальной сети", "Components on the local network"),
         .settingsLogging: ("Логирование", "Logging"),
         .settingsLogLevel: ("Уровень логов", "Log level"),
+        .settingsLogLevelHint: (
+            "WARNING скрывает INFO и DEBUG в разделе «Логи». "
+                + "Записи не удаляются: их можно показать фильтрами по уровню.",
+            "WARNING hides INFO and DEBUG in the Logs section. "
+                + "Records are kept and can be revealed with the level filters."
+        ),
         .settingsMaxFileSize: ("Максимальный размер файла, КБ", "Maximum file size, KB"),
         .settingsMaxFiles: ("Количество файлов", "Number of files"),
         .settingsRedact: ("Скрывать секреты в логах", "Redact secrets in logs"),
@@ -347,6 +368,44 @@ final class Localization {
         .settingsHidePassword: ("Скрыть пароль", "Hide password"),
         .settingsCopyPassword: ("Скопировать пароль", "Copy password"),
         .settingsPasswordCopied: ("Пароль скопирован", "Password copied"),
+        .settingsSolverProxy: ("Прокси для Solver", "Solver proxy"),
+        .settingsProxyEnabled: ("Использовать прокси", "Use a proxy"),
+        .settingsProxyServer: ("Адрес и порт", "Address and port"),
+        .settingsProxyUsername: ("Имя пользователя", "Username"),
+        .settingsProxyPassword: ("Пароль", "Password"),
+        .settingsProxyPasswordPlaceholder: (
+            "Оставьте пустым, чтобы не менять",
+            "Leave empty to keep the current password"
+        ),
+        .settingsProxyPasswordSaved: ("Пароль сохранён", "Password saved"),
+        .settingsProxyRemovePassword: ("Удалить пароль", "Remove password"),
+        .settingsProxyClearPending: (
+            "Пароль будет удалён при применении.",
+            "The password will be removed when you apply the settings."
+        ),
+        .settingsProxyHint: (
+            "Прокси используется только браузерным движком Solver. "
+                + "Остальные компоненты ходят в сеть напрямую. "
+                + "После изменения Solver перезапустится.",
+            "The proxy is used only by the solver browser engine. "
+                + "All other components connect directly. "
+                + "The solver will restart after a change."
+        ),
+        .settingsBrowser: ("Браузер для веб-интерфейсов", "Browser for web interfaces"),
+        .settingsBrowserDefault: (
+            "Системный браузер по умолчанию",
+            "System default browser"
+        ),
+        .settingsBrowserHint: (
+            "Выбор применяется ко всем компонентам и не требует перезапуска.",
+            "The choice applies to every component and does not require a restart."
+        ),
+        .settingsBrowserMissing: (
+            "Выбранный браузер недоступен. Адрес открыт в системном браузере; "
+                + "выберите браузер заново в настройках.",
+            "The selected browser is unavailable. The address was opened in the system "
+                + "browser; choose a browser again in Settings."
+        ),
 
         .onboardingTitle: ("Первый запуск", "First run"),
         .onboardingWelcomeTitle: ("Добро пожаловать в Медиа-сервер", "Welcome to MediaStack"),

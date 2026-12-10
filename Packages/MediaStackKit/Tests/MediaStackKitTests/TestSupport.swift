@@ -95,6 +95,7 @@ enum TestSupport {
         autoStart: [String: Bool] = [:],
         autoRestart: [String: Bool] = [:],
         environment: [String: String] = [:],
+        componentEnvironment: [String: [String: String]] = [:],
         policy: RestartPolicy = RestartPolicy(
             maxAttempts: 3,
             initialDelaySeconds: 0.1,
@@ -112,6 +113,11 @@ enum TestSupport {
                 uniqueKeysWithValues: ports.map { (ComponentID($0.key), $0.value) }
             ),
             environment: environment,
+            componentEnvironment: Dictionary(
+                uniqueKeysWithValues: componentEnvironment.map {
+                    (ComponentID($0.key), $0.value)
+                }
+            ),
             autoStart: Dictionary(
                 uniqueKeysWithValues: autoStart.map { (ComponentID($0.key), $0.value) }
             ),

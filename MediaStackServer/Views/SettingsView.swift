@@ -11,6 +11,7 @@ struct SettingsView: View {
             directoriesSection
             portsSection
             networkSection
+            proxySection
             credentialsSection
             loggingSection
             updatesSection
@@ -19,6 +20,7 @@ struct SettingsView: View {
         }
         .formStyle(.grouped)
         .navigationTitle(model.localization[.settingsTitle])
+        .task { model.refreshBrowserOptions() }
         .toolbar {
             ToolbarItem {
                 Button(model.localization[.actionApply]) {
@@ -41,6 +43,31 @@ struct SettingsView: View {
                 .accessibilityLabel(Text(model.localization[.settingsChannel]))
             }
             Text(model.localization[.settingsRestartWarning])
+                .font(.caption)
+                .foregroundStyle(.secondary)
+
+            LabeledContent(model.localization[.settingsBrowser]) {
+                Picker("", selection: browserBinding) {
+                    Text(model.localization[.settingsBrowserDefault])
+                        .tag(Optional<String>.none)
+                    ForEach(model.browserOptions) { option in
+                        Text(option.displayName)
+                            .tag(option.bundleIdentifier)
+                    }
+                }
+                .labelsHidden()
+                .frame(maxWidth: 220)
+                .accessibilityLabel(Text(model.localization[.settingsBrowser]))
+            }
+            if model.selectedBrowserMissing {
+                Label(
+                    model.localization[.settingsBrowserMissing],
+                    systemImage: "exclamationmark.triangle"
+                )
+                .font(.caption)
+                .foregroundStyle(.orange)
+            }
+            Text(model.localization[.settingsBrowserHint])
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
@@ -156,6 +183,86 @@ struct SettingsView: View {
         }
     }
 
+    private var proxySection: some View {
+        Section(model.localization[.settingsSolverProxy]) {
+            Toggle(
+                model.localization[.settingsProxyEnabled],
+                isOn: $model.settingsDraft.proxy.enabled
+            )
+
+            LabeledContent(model.localization[.settingsProxyServer]) {
+                TextField(
+                    "http://host:port",
+                    text: $model.settingsDraft.proxy.server
+                )
+                .textFieldStyle(.roundedBorder)
+                .frame(maxWidth: 260)
+                .disabled(!model.settingsDraft.proxy.enabled)
+            }
+            if let issue = model.settingsIssues.first(where: {
+                $0.field == "proxy.server"
+            }) {
+                Text(issue.message)
+                    .font(.caption)
+                    .foregroundStyle(.red)
+            }
+
+            LabeledContent(model.localization[.settingsProxyUsername]) {
+                TextField("", text: $model.settingsDraft.proxy.username)
+                    .textFieldStyle(.roundedBorder)
+                    .frame(maxWidth: 220)
+                    .disabled(!model.settingsDraft.proxy.enabled)
+            }
+
+            LabeledContent(model.localization[.settingsProxyPassword]) {
+                VStack(alignment: .trailing, spacing: 4) {
+                    HStack(spacing: 8) {
+                        SecureField(
+                            model.localization[.settingsProxyPasswordPlaceholder],
+                            text: $model.proxyPasswordDraft
+                        )
+                        .textFieldStyle(.roundedBorder)
+                        .frame(width: 220)
+                        .disabled(!model.settingsDraft.proxy.enabled)
+                        .onChange(of: model.proxyPasswordDraft) { _, value in
+                            if !value.isEmpty {
+                                model.clearProxyPassword = false
+                            }
+                        }
+
+                        if model.hasSolverProxyPassword
+                            && !model.clearProxyPassword {
+                            Button {
+                                model.clearProxyPassword = true
+                                model.proxyPasswordDraft = ""
+                            } label: {
+                                Image(systemName: "trash")
+                            }
+                            .buttonStyle(.borderless)
+                            .help(model.localization[.settingsProxyRemovePassword])
+                            .accessibilityLabel(
+                                Text(model.localization[.settingsProxyRemovePassword])
+                            )
+                        }
+                    }
+                    if model.clearProxyPassword {
+                        Text(model.localization[.settingsProxyClearPending])
+                            .font(.caption)
+                            .foregroundStyle(.orange)
+                    } else if model.hasSolverProxyPassword {
+                        Text(model.localization[.settingsProxyPasswordSaved])
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
+
+            Text(model.localization[.settingsProxyHint])
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+    }
+
     private var credentialsSection: some View {
         Section(model.localization[.settingsCredentials]) {
             ForEach(
@@ -259,6 +366,9 @@ struct SettingsView: View {
                 .frame(maxWidth: 140)
                 .accessibilityLabel(Text(model.localization[.settingsLogLevel]))
             }
+            Text(model.localization[.settingsLogLevelHint])
+                .font(.caption)
+                .foregroundStyle(.secondary)
             LabeledContent(model.localization[.settingsMaxFileSize]) {
                 TextField(
                     "",
@@ -336,6 +446,21 @@ struct SettingsView: View {
     }
 
     // MARK: - Bindings
+
+    private var browserBinding: Binding<String?> {
+        Binding(
+            get: {
+                guard let selected = model.settingsDraft.browser.bundleIdentifier,
+                      model.browserOptions.contains(where: {
+                          $0.bundleIdentifier == selected
+                      }) else {
+                    return nil
+                }
+                return selected
+            },
+            set: { model.settingsDraft.browser.bundleIdentifier = $0 }
+        )
+    }
 
     private func portBinding(_ manifest: ComponentManifest) -> Binding<Int> {
         Binding(

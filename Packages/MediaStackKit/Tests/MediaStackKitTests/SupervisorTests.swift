@@ -113,6 +113,70 @@ final class SupervisorTests: XCTestCase {
         }
     }
 
+    func testComponentEnvironmentIsScopedToOneComponent() async throws {
+        let content = """
+        #!/bin/sh
+        case "$1" in
+          --version) echo "test-1.0.0"; exit 0 ;;
+        esac
+        echo "proxy=${PROXY_SERVER:-unset}"
+        sleep 30
+        """
+        let fake = try makeScript(name: "fake-server", content: content)
+        let other = try makeScript(name: "other-server", content: content)
+        let fakePort = TestSupport.freePort()
+        let otherPort = TestSupport.freePort(excluding: [fakePort])
+        let health = HealthCheck(
+            kind: .command,
+            timeoutSeconds: 3,
+            intervalSeconds: 0.1,
+            arguments: ["--version"],
+            expectedOutputPrefix: "test-1.0.0"
+        )
+        let supervisor = try makeSupervisor(
+            manifests: [
+                TestSupport.makeManifest(id: "fake", port: fakePort, health: health),
+                TestSupport.makeManifest(id: "other", port: otherPort, health: health),
+            ],
+            executables: ["fake": fake, "other": other],
+            ports: ["fake": fakePort, "other": otherPort],
+            componentEnvironment: [
+                "fake": [
+                    "PROXY_SERVER": "http://127.0.0.1:9000",
+                    "PROXY_PASSWORD": "secret",
+                ],
+            ]
+        )
+
+        try await supervisor.start(ComponentID("fake"))
+        try await supervisor.start(ComponentID("other"))
+
+        let layout = TestSupport.makeLayout(root: root)
+        let fakeLog = layout.logFile(ComponentID("fake"))
+        let otherLog = layout.logFile(ComponentID("other"))
+        let fakeHasProxy = await TestSupport.waitUntil {
+            (try? String(contentsOf: fakeLog, encoding: .utf8))?
+                .contains("proxy=http://127.0.0.1:9000") == true
+        }
+        let otherHasProxy = (try? String(contentsOf: otherLog, encoding: .utf8))?
+            .contains("proxy=") == true
+        XCTAssertTrue(fakeHasProxy)
+        XCTAssertTrue(otherHasProxy)
+        let otherText = try String(contentsOf: otherLog, encoding: .utf8)
+        XCTAssertTrue(otherText.contains("proxy=unset"), otherText)
+
+        await supervisor.updateComponentEnvironment(
+            ["PROXY_SERVER": "http://127.0.0.1:9001"],
+            for: ComponentID("fake")
+        )
+        try await supervisor.restart(ComponentID("fake"))
+        let updated = await TestSupport.waitUntil {
+            (try? String(contentsOf: fakeLog, encoding: .utf8))?
+                .contains("proxy=http://127.0.0.1:9001") == true
+        }
+        XCTAssertTrue(updated)
+    }
+
     // MARK: - Readiness
 
     func testProcessThatNeverBecomesReadyIsNotConsideredRunning() async throws {
@@ -645,6 +709,7 @@ final class SupervisorTests: XCTestCase {
         autoStart: [String: Bool] = [:],
         autoRestart: [String: Bool] = [:],
         environment: [String: String] = [:],
+        componentEnvironment: [String: [String: String]] = [:],
         policy: RestartPolicy = RestartPolicy(
             maxAttempts: 3,
             initialDelaySeconds: 0.1,
@@ -659,6 +724,7 @@ final class SupervisorTests: XCTestCase {
             autoStart: autoStart,
             autoRestart: autoRestart,
             environment: environment,
+            componentEnvironment: componentEnvironment,
             policy: policy
         )
         supervisors.append(supervisor)

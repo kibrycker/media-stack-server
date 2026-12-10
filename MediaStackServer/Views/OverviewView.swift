@@ -182,7 +182,7 @@ private struct ComponentSummaryRow: View {
             HStack(spacing: 8) {
                 if status.state.isRunning {
                     Button(model.localization[.actionOpen]) {
-                        model.openWeb(manifest.componentID)
+                        Task { await model.openWeb(manifest.componentID) }
                     }
                     Button(model.localization[.actionStop]) {
                         Task { await model.stop(manifest.componentID) }

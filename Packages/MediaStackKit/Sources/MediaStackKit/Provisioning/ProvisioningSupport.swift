@@ -11,6 +11,7 @@ enum ProvisioningSecretKey {
     static let bazarrAPIKey = "provisioning.bazarr.apiKey"
     static let transmissionPassword = "provisioning.transmission.password"
     static let seerrAPIKey = "provisioning.seerr.apiKey"
+    static let solverProxyPassword = "provisioning.solver.proxyPassword"
 
     static let all = [
         jellyfinAdminPassword,
@@ -21,6 +22,7 @@ enum ProvisioningSecretKey {
         bazarrAPIKey,
         transmissionPassword,
         seerrAPIKey,
+        solverProxyPassword,
     ]
 }
 

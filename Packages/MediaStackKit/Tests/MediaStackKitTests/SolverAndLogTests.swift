@@ -125,6 +125,38 @@ final class LogReaderTests: XCTestCase {
         )
     }
 
+    func testVisibleLevelsFollowConfiguredThreshold() {
+        XCTAssertEqual(LogLevel.visible(upTo: .error), [.error])
+        XCTAssertEqual(LogLevel.visible(upTo: .warning), [.error, .warning])
+        XCTAssertEqual(LogLevel.visible(upTo: .info), [.error, .warning, .info])
+        XCTAssertEqual(
+            LogLevel.visible(upTo: .debug),
+            Set(LogLevel.allCases)
+        )
+    }
+
+    func testWarningThresholdHidesInfoEntries() {
+        let filter = LogFilter(levels: LogLevel.visible(upTo: .warning))
+        func entry(_ level: LogLevel?) -> LogEntry {
+            LogEntry(
+                lineNumber: 1,
+                component: "sonarr",
+                level: level,
+                timestamp: nil,
+                text: "line"
+            )
+        }
+
+        XCTAssertTrue(filter.matches(entry(.error)))
+        XCTAssertTrue(filter.matches(entry(.warning)))
+        XCTAssertFalse(filter.matches(entry(.info)))
+        XCTAssertFalse(filter.matches(entry(.debug)))
+        XCTAssertTrue(
+            filter.matches(entry(nil)),
+            "Unclassified lines have no level and must stay visible"
+        )
+    }
+
     func testTailKeepsLastLinesAndFiltering() throws {
         let file = root.appendingPathComponent("sonarr.log")
         var text = ""

@@ -20,6 +20,66 @@ final class SettingsTests: XCTestCase {
         XCTAssertEqual(settings.schemaVersion, AppSettings.currentSchemaVersion)
         XCTAssertTrue(settings.mediaDirectories.isEmpty)
         XCTAssertTrue(settings.ports.isEmpty)
+        XCTAssertFalse(settings.proxy.enabled)
+        XCTAssertNil(settings.browser.bundleIdentifier)
+    }
+
+    func testProxyValidationRejectsInvalidAddresses() throws {
+        let catalog = try TestSupport.makeCatalog([
+            TestSupport.makeManifest(id: "sonarr", port: 8989)
+        ])
+        var settings = AppSettings.defaults()
+        settings.downloadDirectory = "/Users/test/Downloads"
+        settings.proxy.enabled = true
+
+        let invalid = [
+            "",
+            "proxy.example:8080",
+            "ftp://proxy.example:8080",
+            "http://proxy.example",
+            "http://proxy.example:0",
+            "http://user:secret@proxy.example:8080",
+        ]
+        for address in invalid {
+            settings.proxy.server = address
+            let issues = settings.validate(against: catalog)
+            XCTAssertTrue(
+                issues.contains { $0.field == "proxy.server" },
+                "Expected proxy.server issue for \(address)"
+            )
+        }
+    }
+
+    func testProxyValidationAllowsDisabledEmptyAddress() throws {
+        let catalog = try TestSupport.makeCatalog([
+            TestSupport.makeManifest(id: "sonarr", port: 8989)
+        ])
+        var settings = AppSettings.defaults()
+        settings.downloadDirectory = "/Users/test/Downloads"
+        settings.proxy = ProxySettings(enabled: false, server: "")
+
+        let issues = settings.validate(against: catalog)
+        XCTAssertFalse(issues.contains { $0.field == "proxy.server" })
+    }
+
+    func testSolverProxyEnvironmentOnlyWhenEnabled() {
+        let disabled = SolverProxyEnvironment.make(
+            proxy: ProxySettings(enabled: false, server: "http://proxy.example:8080"),
+            password: "secret"
+        )
+        XCTAssertTrue(disabled.isEmpty)
+
+        let enabled = SolverProxyEnvironment.make(
+            proxy: ProxySettings(
+                enabled: true,
+                server: "http://proxy.example:8080",
+                username: "user"
+            ),
+            password: "secret"
+        )
+        XCTAssertEqual(enabled["PROXY_SERVER"], "http://proxy.example:8080")
+        XCTAssertEqual(enabled["PROXY_USERNAME"], "user")
+        XCTAssertEqual(enabled["PROXY_PASSWORD"], "secret")
     }
 
     func testSaveAndLoadRoundTrip() throws {
@@ -29,12 +89,14 @@ final class SettingsTests: XCTestCase {
         settings.ports = ["jellyfin": 8096]
         settings.logging.level = .debug
         settings.network.allowLANAccess = true
+        settings.browser.bundleIdentifier = "org.mozilla.firefox"
 
         try store.save(settings)
         let loaded = try store.load()
 
         XCTAssertEqual(loaded, settings)
         XCTAssertEqual(loaded.schemaVersion, AppSettings.currentSchemaVersion)
+        XCTAssertEqual(loaded.browser.bundleIdentifier, "org.mozilla.firefox")
     }
 
     func testMigrationV1ToV2PreservesValuesAndCreatesBackup() throws {
@@ -62,11 +124,14 @@ final class SettingsTests: XCTestCase {
 
         let loaded = try store.load()
 
-        XCTAssertEqual(loaded.schemaVersion, 2)
+        XCTAssertEqual(loaded.schemaVersion, AppSettings.currentSchemaVersion)
         XCTAssertEqual(loaded.mediaDirectories, ["/Users/test/Series"])
         XCTAssertEqual(loaded.downloadDirectory, "/Users/test/Downloads")
         XCTAssertEqual(loaded.ports["sonarr"], 8989)
         XCTAssertFalse(loaded.network.allowLANAccess)
+        XCTAssertFalse(loaded.proxy.enabled)
+        XCTAssertEqual(loaded.proxy.server, "")
+        XCTAssertNil(loaded.browser.bundleIdentifier)
 
         let backup = root.appendingPathComponent("settings.v1.bak")
         XCTAssertTrue(FileManager.default.fileExists(atPath: backup.path))
@@ -75,6 +140,96 @@ final class SettingsTests: XCTestCase {
         try store.save(loaded)
         let reloaded = try store.load()
         XCTAssertEqual(reloaded, loaded)
+    }
+
+    func testDefaultLogLevelIsWarning() {
+        XCTAssertEqual(LoggingSettings().level, .warning)
+        XCTAssertEqual(AppSettings.defaults().logging.level, .warning)
+    }
+
+    func testMigrationChangesInfoToWarningAndKeepsOtherFields() throws {
+        let v4 = makeSettingsFile(version: 4, level: "info")
+        let data = try JSONSerialization.data(withJSONObject: v4, options: [.prettyPrinted])
+        try data.write(to: store.fileURL)
+
+        let loaded = try store.load()
+
+        XCTAssertEqual(loaded.schemaVersion, AppSettings.currentSchemaVersion)
+        XCTAssertEqual(loaded.logging.level, .warning)
+        XCTAssertEqual(loaded.downloadDirectory, "/Users/test/Downloads")
+        XCTAssertEqual(loaded.mediaDirectories, ["/Users/test/Series"])
+        XCTAssertEqual(loaded.ports["sonarr"], 8989)
+        XCTAssertTrue(loaded.updates.checkAutomatically)
+        XCTAssertTrue(
+            FileManager.default.fileExists(
+                atPath: root.appendingPathComponent("settings.v4.bak").path
+            )
+        )
+    }
+
+    func testMigrationKeepsExplicitErrorAndDebugLevels() throws {
+        for level in ["error", "debug", "warning"] {
+            let fileURL = root.appendingPathComponent("settings-\(level).json")
+            let store = SettingsStore(fileURL: fileURL)
+            let v4 = makeSettingsFile(version: 4, level: level)
+            let data = try JSONSerialization.data(withJSONObject: v4)
+            try data.write(to: fileURL)
+
+            let loaded = try store.load()
+            XCTAssertEqual(
+                loaded.logging.level.rawValue,
+                level,
+                "The migration must not rewrite an explicit \(level) level"
+            )
+        }
+    }
+
+    func testReturningToInfoAfterMigrationIsPreserved() throws {
+        let v4 = makeSettingsFile(version: 4, level: "info")
+        try JSONSerialization.data(withJSONObject: v4).write(to: store.fileURL)
+
+        var loaded = try store.load()
+        XCTAssertEqual(loaded.logging.level, .warning)
+
+        // The user explicitly chooses INFO again after the migration.
+        loaded.logging.level = .info
+        try store.save(loaded)
+
+        let reloaded = try store.load()
+        XCTAssertEqual(reloaded.schemaVersion, AppSettings.currentSchemaVersion)
+        XCTAssertEqual(reloaded.logging.level, .info)
+    }
+
+    private func makeSettingsFile(version: Int, level: String) -> [String: Any] {
+        [
+            "schemaVersion": version,
+            "mediaDirectories": ["/Users/test/Series"],
+            "downloadDirectory": "/Users/test/Downloads",
+            "componentConfigDirectories": [String: String](),
+            "ports": ["sonarr": 8989],
+            "autoStart": ["sonarr": true],
+            "logging": [
+                "level": level,
+                "maxFileSizeBytes": 10_485_760,
+                "maxFiles": 5,
+                "redactSecrets": true,
+            ],
+            "updates": [
+                "checkAutomatically": true,
+                "channel": "stable",
+                "autoUpdateComponents": [String](),
+            ],
+            "network": [
+                "allowLANAccess": false,
+                "lanComponents": ["jellyfin", "seerr"],
+            ],
+            "proxy": [
+                "enabled": false,
+                "server": "",
+                "username": "",
+            ],
+            "browser": [String: Any](),
+        ]
     }
 
     func testMigrationFromFileWithoutSchemaVersion() throws {
@@ -100,7 +255,7 @@ final class SettingsTests: XCTestCase {
         try data.write(to: store.fileURL)
 
         let loaded = try store.load()
-        XCTAssertEqual(loaded.schemaVersion, 2)
+        XCTAssertEqual(loaded.schemaVersion, AppSettings.currentSchemaVersion)
         XCTAssertTrue(
             FileManager.default.fileExists(
                 atPath: root.appendingPathComponent("settings.v0.bak").path

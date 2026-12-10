@@ -19,6 +19,7 @@ final class AppModel {
         case integrations
         case updates
         case logs
+        case settings
 
         var id: String { rawValue }
 
@@ -29,6 +30,7 @@ final class AppModel {
             case .integrations: .sidebarIntegrations
             case .updates: .sidebarUpdates
             case .logs: .sidebarLogs
+            case .settings: .sidebarSettings
             }
         }
 
@@ -39,6 +41,7 @@ final class AppModel {
             case .integrations: "link"
             case .updates: "arrow.triangle.2.circlepath"
             case .logs: "text.alignleft"
+            case .settings: "gearshape"
             }
         }
     }
@@ -55,6 +58,11 @@ final class AppModel {
     private(set) var state: CatalogState
     private(set) var manifestURL: URL?
     var settingsDraft: AppSettings = .defaults()
+    /// Password input for the solver proxy. It never becomes part of
+    /// `settingsDraft`; the runtime stores it in the Keychain.
+    var proxyPasswordDraft = ""
+    var clearProxyPassword = false
+    private(set) var browserOptions: [BrowserOption] = []
     private(set) var settingsIssues: [SettingsIssue] = []
     private(set) var statuses: [ComponentID: ComponentStatus] = [:]
     private(set) var integrations: [IntegrationCheck] = []
@@ -118,6 +126,10 @@ final class AppModel {
 
     var runtime: ApplicationRuntime { ApplicationRuntime.shared }
 
+    var hasSolverProxyPassword: Bool {
+        runtime.hasSolverProxyPassword
+    }
+
     var runningCount: Int {
         statuses.values.filter { $0.state.isRunning }.count
     }
@@ -169,6 +181,8 @@ final class AppModel {
         }
         configured = true
         settingsDraft = runtime.settings
+        applyLogLevelFilter(runtime.settings.logging.level)
+        refreshBrowserOptions()
         refreshSettingsIssues()
         if let store = runtime.onboardingStore() {
             onboarding = (try? store.load()) ?? OnboardingState()
@@ -365,9 +379,34 @@ final class AppModel {
         await refreshStatuses()
     }
 
-    func openWeb(_ id: ComponentID) {
+    func openWeb(_ id: ComponentID) async {
         guard let url = runtime.webURL(for: id) else { return }
-        NSWorkspace.shared.open(url)
+        let result = await BrowserLauncher.open(
+            url,
+            bundleIdentifier: settingsDraft.browser.bundleIdentifier
+        )
+        if result.usedFallback {
+            notice = Notice(
+                kind: .error,
+                text: localization[.settingsBrowserMissing]
+            )
+        }
+    }
+
+    func refreshBrowserOptions() {
+        browserOptions = BrowserCatalog.installed()
+    }
+
+    var selectedBrowserMissing: Bool {
+        guard let selected = settingsDraft.browser.bundleIdentifier,
+              !selected.isEmpty else {
+            return false
+        }
+        return !browserOptions.contains { $0.bundleIdentifier == selected }
+    }
+
+    func openSettings() {
+        sidebarSelection = .settings
     }
 
     func exportDiagnostics() async {
@@ -402,11 +441,28 @@ final class AppModel {
         }
         do {
             try settingsDraft.validatePaths()
-            try await runtime.apply(settings: settingsDraft)
+            let previousLevel = runtime.settings.logging.level
+            try await runtime.apply(
+                settings: settingsDraft,
+                proxyPassword: proxyPasswordDraft.isEmpty ? nil : proxyPasswordDraft,
+                clearProxyPassword: clearProxyPassword
+            )
             settingsDraft = runtime.settings
+            proxyPasswordDraft = ""
+            clearProxyPassword = false
+            if runtime.settings.logging.level != previousLevel {
+                applyLogLevelFilter(runtime.settings.logging.level)
+            }
             refreshSettingsIssues()
             notice = Notice(kind: .success, text: localization[.actionSave])
             await refreshStatuses()
+        } catch let error as SolverProxyError {
+            // The runtime rolled the proxy back, so show the applied values.
+            settingsDraft = runtime.settings
+            proxyPasswordDraft = ""
+            clearProxyPassword = false
+            refreshSettingsIssues()
+            notice = Notice(kind: .error, text: error.localizedDescription)
         } catch {
             notice = Notice(kind: .error, text: error.localizedDescription)
         }
@@ -527,6 +583,16 @@ final class AppModel {
     }
 
     // MARK: - Logs
+
+    /// The configured level is the default filter of the built-in viewer.
+    /// Records below the threshold stay on disk and can be revealed by the
+    /// level chips.
+    private func applyLogLevelFilter(_ level: LogLevel) {
+        logLevels = LogLevel.visible(upTo: level)
+        if logComponent != nil {
+            loadLogs()
+        }
+    }
 
     func showLog(for id: ComponentID) {
         sidebarSelection = .logs
