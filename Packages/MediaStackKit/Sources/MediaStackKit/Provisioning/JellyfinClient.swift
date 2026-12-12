@@ -169,6 +169,29 @@ struct JellyfinClient: Sendable {
         return key
     }
 
+    /// Checks whether a stored token still belongs to a live server key.
+    ///
+    /// Jellyfin answers `401` for unknown tokens, which is the case after the
+    /// server database is recreated or the key is deleted in the web UI. A
+    /// reachable server that rejects the token is a definitive answer; any
+    /// other error is surfaced so provisioning does not throw away a key just
+    /// because the server was briefly unavailable.
+    func isAPIKeyValid(_ apiKey: String) async throws -> Bool {
+        let result = try await client.request(
+            "GET",
+            path: "/System/Info",
+            headers: ["Authorization": authHeader(token: apiKey)]
+        )
+        switch result.status {
+        case 200..<300:
+            return true
+        case 401, 403:
+            return false
+        default:
+            throw HTTPError.status(code: result.status, body: result.text())
+        }
+    }
+
     func libraries(apiKey: String) async throws -> [JSONValue] {
         let result = try await client.request(
             "GET",

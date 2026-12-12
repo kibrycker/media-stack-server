@@ -55,67 +55,105 @@ struct ProvisioningPlan: Sendable {
         }
 
         let apiKey = ProvisioningStep(id: "jellyfin.api-key") { _ in
-            if try preparation.secrets.value(ProvisioningSecretKey.jellyfinAPIKey) != nil {
-                return
-            }
             let client = JellyfinClient(port: preparation.port(for: ComponentID("jellyfin")))
-            guard let password = try preparation.secrets.value(
-                ProvisioningSecretKey.jellyfinAdminPassword
-            ) else {
-                throw ProvisioningStepError(message: MSLocalization.text(
-                        "Пароль администратора Jellyfin не найден",
-                        "Jellyfin admin password was not found"
-                    ))
-            }
-            let token = try await client.authenticate(username: ProvisioningAccount.jellyfinUsername, password: password)
-            let key = try await client.findOrCreateAPIKey(
-                appName: "MediaStack",
-                userToken: token
-            )
-            try preparation.secrets.store.setSecret(
-                key,
-                for: ProvisioningSecretKey.jellyfinAPIKey
-            )
+            _ = try await jellyfinAPIKey(client: client, preparation: preparation)
         }
 
         let libraries = ProvisioningStep(id: "jellyfin.libraries") { context in
-            guard let key = try preparation.secrets.value(
-                ProvisioningSecretKey.jellyfinAPIKey
-            ) else {
-                throw ProvisioningStepError(message: MSLocalization.text(
-                        "API-ключ Jellyfin не найден",
-                        "The Jellyfin API key was not found"
-                    ))
-            }
             let paths = ProvisioningPaths(settings: context.settings, layout: context.layout)
             try paths.createDirectories()
             let client = JellyfinClient(port: preparation.port(for: ComponentID("jellyfin")))
-            try await client.ensureLibrary(
-                name: "Movies",
-                collectionType: "movies",
-                paths: [paths.movies.path],
-                apiKey: key
-            )
-            try await client.ensureLibrary(
-                name: "TV",
-                collectionType: "tvshows",
-                paths: [paths.tv.path],
-                apiKey: key
-            )
-            for (index, extra) in paths.extraLibraries.enumerated() {
-                try await client.ensureLibrary(
-                    name: MSLocalization.text(
-                        "Медиатека \(index + 1)",
-                        "Library \(index + 1)"
-                    ),
-                    collectionType: nil,
-                    paths: [extra.path],
-                    apiKey: key
+            let key = try await jellyfinAPIKey(client: client, preparation: preparation)
+            do {
+                try await ensureJellyfinLibraries(client: client, key: key, paths: paths)
+            } catch let error as HTTPError where error.isUnauthorized {
+                // Older ledgers already mark `jellyfin.api-key` as completed, so
+                // a token the server no longer knows cannot be replaced by that
+                // step. Recreate it here and retry once.
+                let refreshed = try await jellyfinAPIKey(
+                    client: client,
+                    preparation: preparation,
+                    forceRefresh: true
+                )
+                try await ensureJellyfinLibraries(
+                    client: client,
+                    key: refreshed,
+                    paths: paths
                 )
             }
         }
 
         return [wizard, apiKey, libraries]
+    }
+
+    /// Returns a Jellyfin API key that the running server accepts.
+    ///
+    /// The value in Keychain is not trusted forever: a rebuilt database or a
+    /// deleted key leaves it syntactically valid but rejected with `401`. When
+    /// validation fails the key is recreated through an admin session instead
+    /// of silently reusing it.
+    private func jellyfinAPIKey(
+        client: JellyfinClient,
+        preparation: ComponentPreparation,
+        forceRefresh: Bool = false
+    ) async throws -> String {
+        if !forceRefresh,
+           let stored = try preparation.secrets.value(ProvisioningSecretKey.jellyfinAPIKey),
+           !stored.isEmpty,
+           try await client.isAPIKeyValid(stored) {
+            return stored
+        }
+        guard let password = try preparation.secrets.value(
+            ProvisioningSecretKey.jellyfinAdminPassword
+        ) else {
+            throw ProvisioningStepError(message: MSLocalization.text(
+                "Пароль администратора Jellyfin не найден",
+                "Jellyfin admin password was not found"
+            ))
+        }
+        let token = try await client.authenticate(
+            username: ProvisioningAccount.jellyfinUsername,
+            password: password
+        )
+        let key = try await client.findOrCreateAPIKey(
+            appName: "MediaStack",
+            userToken: token
+        )
+        try preparation.secrets.store.setSecret(
+            key,
+            for: ProvisioningSecretKey.jellyfinAPIKey
+        )
+        return key
+    }
+
+    private func ensureJellyfinLibraries(
+        client: JellyfinClient,
+        key: String,
+        paths: ProvisioningPaths
+    ) async throws {
+        try await client.ensureLibrary(
+            name: "Movies",
+            collectionType: "movies",
+            paths: [paths.movies.path],
+            apiKey: key
+        )
+        try await client.ensureLibrary(
+            name: "TV",
+            collectionType: "tvshows",
+            paths: [paths.tv.path],
+            apiKey: key
+        )
+        for (index, extra) in paths.extraLibraries.enumerated() {
+            try await client.ensureLibrary(
+                name: MSLocalization.text(
+                    "Медиатека \(index + 1)",
+                    "Library \(index + 1)"
+                ),
+                collectionType: nil,
+                paths: [extra.path],
+                apiKey: key
+            )
+        }
     }
 
     // MARK: - Sonarr / Radarr
@@ -556,4 +594,14 @@ struct ProvisioningPlan: Sendable {
 struct ProvisioningStepError: Error, LocalizedError {
     let message: String
     var errorDescription: String? { message }
+}
+
+private extension HTTPError {
+    /// A reachable service rejected our credentials rather than failing.
+    var isUnauthorized: Bool {
+        if case let .status(code, _) = self {
+            return code == 401 || code == 403
+        }
+        return false
+    }
 }

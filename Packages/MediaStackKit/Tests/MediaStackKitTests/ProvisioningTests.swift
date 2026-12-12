@@ -251,6 +251,90 @@ final class ProvisioningTests: XCTestCase {
         XCTAssertEqual(updatedRoot.elements(forName: "EnableHttps").first?.stringValue, "true")
     }
 
+    // MARK: - Jellyfin key recovery
+
+    func testJellyfinLibrariesRepairReplacesRejectedAPIKey() async throws {
+        let stale = "stale-token"
+        let fresh = "fresh-token"
+        let adminToken = "admin-token"
+        let server = try StubHTTPServer { method, path, headers in
+            let token = Self.bearerToken(headers["authorization"])
+            switch (method, path) {
+            case ("GET", "/System/Info"):
+                return token == fresh ? (200, "{}") : (401, "")
+            case ("POST", "/Users/AuthenticateByName"):
+                return (200, #"{"AccessToken":"\#(adminToken)"}"#)
+            case ("GET", "/Auth/Keys"):
+                guard token == adminToken else { return (401, "") }
+                return (
+                    200,
+                    #"{"Items":[{"AppName":"MediaStack","AccessToken":"\#(fresh)"}]}"#
+                )
+            case ("GET", "/Library/VirtualFolders"):
+                return token == fresh ? (200, "[]") : (401, "")
+            case ("POST", "/Library/VirtualFolders"):
+                return token == fresh ? (204, "") : (401, "")
+            default:
+                return (404, "")
+            }
+        }
+        defer { server.stop() }
+        let port = try server.start()
+
+        let catalog = try TestSupport.makeCatalog([
+            TestSupport.makeManifest(id: "jellyfin", port: port),
+        ])
+        let layout = TestSupport.makeLayout(root: root)
+        try layout.createBaseDirectories()
+        let secrets = InMemorySecretStore(values: [
+            ProvisioningSecretKey.jellyfinAdminPassword: "admin-password",
+            ProvisioningSecretKey.jellyfinAPIKey: stale,
+        ])
+        let store = ProvisioningLedgerStore(
+            fileURL: layout.stateDirectory.appendingPathComponent("provisioning.json")
+        )
+        // Simulate a ledger written by the current release: the key step is
+        // marked done, so a link repair runs only the libraries step.
+        try store.save(ProvisioningLedger(components: [
+            "jellyfin": ProvisioningProgress(
+                completedSteps: ["jellyfin.wizard", "jellyfin.api-key"]
+            ),
+        ]))
+        let settings = AppSettings.defaults()
+        let preparation = ComponentPreparation(
+            catalog: catalog,
+            layout: layout,
+            settings: settings,
+            secrets: SecretProvisioner(store: secrets)
+        )
+        let engine = try ProvisioningEngine(
+            catalog: catalog,
+            layout: layout,
+            settings: settings,
+            secrets: secrets,
+            store: store,
+            steps: ProvisioningPlan(preparation: preparation).steps()
+        )
+
+        let outcome = await engine.repair(
+            steps: ["jellyfin.libraries"],
+            of: ComponentID("jellyfin")
+        )
+        XCTAssertEqual(outcome, .completed(executed: 1))
+        XCTAssertEqual(
+            try secrets.secret(for: ProvisioningSecretKey.jellyfinAPIKey),
+            fresh
+        )
+    }
+
+    private static func bearerToken(_ authorization: String?) -> String? {
+        guard let authorization,
+              let range = authorization.range(of: "Token=\"") else { return nil }
+        let rest = authorization[range.upperBound...]
+        guard let end = rest.firstIndex(of: "\"") else { return nil }
+        return String(rest[..<end])
+    }
+
     // MARK: - Helpers
 
     private func step(_ name: String, _ log: StepLog) -> ProvisioningStep {
