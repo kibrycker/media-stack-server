@@ -47,6 +47,13 @@ enum ServarrConfigFileError: Error, LocalizedError {
 enum ServarrConfigFile {
     static let fileName = "config.xml"
 
+    /// The subset of `config.xml` that decides whether the web UI is protected.
+    struct State: Sendable, Equatable {
+        var bindAddress: String
+        var authenticationMethod: String
+        var authenticationRequired: String
+    }
+
     struct Values: Sendable, Equatable {
         var port: Int
         var apiKey: String
@@ -76,6 +83,35 @@ enum ServarrConfigFile {
             .elements(forName: "ApiKey")
             .first?
             .stringValue
+    }
+
+    /// Reads the fields written when the component itself saves its host
+    /// settings (the authentication form does this, for example).
+    static func state(in dataDirectory: URL) -> State? {
+        let fileURL = url(in: dataDirectory)
+        guard let document = try? XMLDocument(
+            contentsOf: fileURL,
+            options: [.nodePreserveWhitespace]
+        ), let root = document.rootElement() else {
+            return nil
+        }
+        func value(_ name: String) -> String {
+            root.elements(forName: name).first?.stringValue ?? ""
+        }
+        return State(
+            bindAddress: value("BindAddress"),
+            authenticationMethod: value("AuthenticationMethod"),
+            authenticationRequired: value("AuthenticationRequired")
+        )
+    }
+
+    /// `true` when the web UI demands a login from every client, including
+    /// clients on the local network. Only then is binding to all interfaces
+    /// safe.
+    static func hasWorkingAuthentication(_ state: State) -> Bool {
+        let method = state.authenticationMethod.lowercased()
+        return (method == "forms" || method == "basic")
+            && state.authenticationRequired.lowercased() == "enabled"
     }
 
     /// Creates or updates `config.xml` and returns the effective API key.
@@ -180,6 +216,15 @@ struct ServarrClient: Sendable {
 
     func systemStatus() async throws -> JSONValue {
         try await client.getJSON("\(prefix)/system/status")
+    }
+
+    func hostConfig() async throws -> JSONValue {
+        try await client.getJSON("\(prefix)/config/host")
+    }
+
+    @discardableResult
+    func updateHostConfig(_ value: JSONValue) async throws -> JSONValue {
+        try await client.putJSON("\(prefix)/config/host", value)
     }
 
     func rootFolders() async throws -> [JSONValue] {

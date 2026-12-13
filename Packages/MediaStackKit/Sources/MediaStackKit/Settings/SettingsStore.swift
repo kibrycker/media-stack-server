@@ -51,6 +51,23 @@ enum SettingsMigrations {
                 object["logging"] = logging
             }
         },
+        SettingsMigration(fromVersion: 5) { object in
+            // v6 adds an opt-in proxy for Jellyfin/Radarr metadata. Existing
+            // installations keep talking to the network directly.
+            if var proxy = object["proxy"] as? [String: Any] {
+                if proxy["useForMetadata"] == nil {
+                    proxy["useForMetadata"] = false
+                }
+                object["proxy"] = proxy
+            } else {
+                object["proxy"] = [
+                    "enabled": false,
+                    "server": "",
+                    "username": "",
+                    "useForMetadata": false,
+                ]
+            }
+        },
     ]
     }
 }

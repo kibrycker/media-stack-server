@@ -193,12 +193,21 @@ struct ProvisioningPlan: Sendable {
         kind: ArrKind
     ) -> [ProvisioningStep] {
         let preparation = self.preparation
+        let auth = servarrAuthStep(
+            id: id,
+            secretKey: secretKey,
+            kind: kind.servarr
+        )
 
         let config = ProvisioningStep(id: "\(id.rawValue).config") { context in
             let key = try preparation.secrets.ensure(secretKey)
             try ServarrConfigFile.ensure(
                 dataDirectory: context.layout.dataDirectory(id),
-                values: .init(port: preparation.port(for: id), apiKey: key)
+                values: .init(
+                    port: preparation.port(for: id),
+                    apiKey: key,
+                    bindAddress: preparation.servarrBindAddress(for: id)
+                )
             )
         }
 
@@ -265,7 +274,50 @@ struct ProvisioningPlan: Sendable {
             )
         }
 
-        return [config, rootFolder, downloadClient]
+        return [config, auth, rootFolder, downloadClient]
+    }
+
+    /// Creates the Servarr login before the component becomes reachable from
+    /// the local network. A fresh install starts without authentication, so
+    /// binding to all interfaces first would publish an open web UI.
+    private func servarrAuthStep(
+        id: ComponentID,
+        secretKey: String,
+        kind: ServarrKind
+    ) -> ProvisioningStep {
+        let preparation = self.preparation
+
+        return ProvisioningStep(id: "\(id.rawValue).auth") { _ in
+            guard preparation.isExposedToLAN(id) else { return }
+
+            let key = try preparation.secrets.ensure(secretKey)
+            let password = try preparation.secrets.ensure(
+                ProvisioningSecretKey.servarrPassword,
+                kind: .password
+            )
+            let client = ServarrClient(
+                kind: kind,
+                port: preparation.port(for: id),
+                apiKey: key
+            )
+
+            var host = try await client.hostConfig()
+            let method = host["authenticationMethod"]?.stringValue?.lowercased() ?? ""
+            let required = host["authenticationRequired"]?.stringValue?.lowercased() ?? ""
+            let username = host["username"]?.stringValue ?? ""
+            if (method == "forms" || method == "basic"),
+               required == "enabled",
+               !username.isEmpty {
+                return
+            }
+
+            host["username"] = .string(ProvisioningAccount.servarrUsername)
+            host["password"] = .string(password)
+            host["passwordConfirmation"] = .string(password)
+            host["authenticationMethod"] = .string("forms")
+            host["authenticationRequired"] = .string("enabled")
+            _ = try await client.updateHostConfig(host)
+        }
     }
 
     // MARK: - Transmission
@@ -309,9 +361,19 @@ struct ProvisioningPlan: Sendable {
             let key = try preparation.secrets.ensure(ProvisioningSecretKey.prowlarrAPIKey)
             try ServarrConfigFile.ensure(
                 dataDirectory: context.layout.dataDirectory(id),
-                values: .init(port: preparation.port(for: id), apiKey: key)
+                values: .init(
+                    port: preparation.port(for: id),
+                    apiKey: key,
+                    bindAddress: preparation.servarrBindAddress(for: id)
+                )
             )
         }
+
+        let auth = servarrAuthStep(
+            id: id,
+            secretKey: ProvisioningSecretKey.prowlarrAPIKey,
+            kind: .prowlarr
+        )
 
         let applications = ProvisioningStep(id: "prowlarr.applications") { _ in
             guard let key = try preparation.secrets.value(ProvisioningSecretKey.prowlarrAPIKey)
@@ -402,7 +464,7 @@ struct ProvisioningPlan: Sendable {
             )
         }
 
-        return [config, applications, proxy]
+        return [config, auth, applications, proxy]
     }
 
     // MARK: - Bazarr

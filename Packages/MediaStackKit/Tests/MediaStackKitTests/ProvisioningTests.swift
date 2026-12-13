@@ -400,7 +400,15 @@ final class ProvisioningTests: XCTestCase {
         XCTAssertEqual(jellyfin?.username, "admin")
         XCTAssertEqual(jellyfin?.secretKey, ProvisioningSecretKey.jellyfinAdminPassword)
 
-        XCTAssertNil(ProvisioningAccount.webAccess(for: ComponentID("sonarr")))
+        let radarr = ProvisioningAccount.webAccess(for: ComponentID("radarr"))
+        XCTAssertEqual(radarr?.username, "admin")
+        XCTAssertEqual(radarr?.secretKey, ProvisioningSecretKey.servarrPassword)
+        XCTAssertEqual(
+            ProvisioningAccount.webAccess(for: ComponentID("prowlarr"))?.secretKey,
+            ProvisioningSecretKey.servarrPassword
+        )
+
+        XCTAssertNil(ProvisioningAccount.webAccess(for: ComponentID("solver")))
     }
 
     private func makeEngine(

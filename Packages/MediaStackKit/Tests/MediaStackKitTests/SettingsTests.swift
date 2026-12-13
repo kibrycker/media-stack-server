@@ -21,6 +21,7 @@ final class SettingsTests: XCTestCase {
         XCTAssertTrue(settings.mediaDirectories.isEmpty)
         XCTAssertTrue(settings.ports.isEmpty)
         XCTAssertFalse(settings.proxy.enabled)
+        XCTAssertFalse(settings.proxy.useForMetadata)
         XCTAssertNil(settings.browser.bundleIdentifier)
     }
 
@@ -82,6 +83,35 @@ final class SettingsTests: XCTestCase {
         XCTAssertEqual(enabled["PROXY_PASSWORD"], "secret")
     }
 
+    func testMetadataProxyEnvironmentOnlyWhenOptedIn() {
+        let disabled = MetadataProxyEnvironment.make(
+            proxy: ProxySettings(
+                enabled: true,
+                server: "http://proxy.example:8080",
+                useForMetadata: false
+            ),
+            password: "secret"
+        )
+        XCTAssertTrue(disabled.isEmpty)
+
+        let enabled = MetadataProxyEnvironment.make(
+            proxy: ProxySettings(
+                enabled: true,
+                server: "http://proxy.example:8080",
+                username: "user",
+                useForMetadata: true
+            ),
+            password: "p@ss:word"
+        )
+        XCTAssertEqual(
+            enabled["HTTPS_PROXY"],
+            "http://user:p%40ss%3Aword@proxy.example:8080"
+        )
+        XCTAssertEqual(enabled["HTTP_PROXY"], enabled["HTTPS_PROXY"])
+        XCTAssertEqual(enabled["ALL_PROXY"], enabled["HTTPS_PROXY"])
+        XCTAssertEqual(enabled["NO_PROXY"], "127.0.0.1,localhost,::1")
+    }
+
     func testSaveAndLoadRoundTrip() throws {
         var settings = AppSettings.defaults()
         settings.downloadDirectory = "/Users/test/Downloads"
@@ -131,6 +161,7 @@ final class SettingsTests: XCTestCase {
         XCTAssertFalse(loaded.network.allowLANAccess)
         XCTAssertFalse(loaded.proxy.enabled)
         XCTAssertEqual(loaded.proxy.server, "")
+        XCTAssertFalse(loaded.proxy.useForMetadata)
         XCTAssertNil(loaded.browser.bundleIdentifier)
 
         let backup = root.appendingPathComponent("settings.v1.bak")
@@ -318,16 +349,46 @@ final class SettingsTests: XCTestCase {
         XCTAssertTrue(issues.contains { $0.field == "ports.unknown" })
     }
 
-    func testValidationRejectsExposingInternalComponentToLAN() throws {
+    func testValidationAllowsUserFacingComponentsInLAN() throws {
         let catalog = try TestSupport.makeCatalog([
-            TestSupport.makeManifest(id: "sonarr", port: 8989)
+            TestSupport.makeManifest(id: "sonarr", port: 8989),
+            TestSupport.makeManifest(id: "radarr", port: 7878),
+            TestSupport.makeManifest(id: "prowlarr", port: 9696),
+            TestSupport.makeManifest(id: "transmission", port: 9091),
+            TestSupport.makeManifest(id: "bazarr", port: 6767),
         ])
         var settings = AppSettings.defaults()
         settings.downloadDirectory = "/Users/test/Downloads"
-        settings.network.lanComponents = ["sonarr"]
+        settings.network.lanComponents = [
+            "sonarr", "radarr", "prowlarr", "transmission", "bazarr",
+        ]
+
+        let issues = settings.validate(against: catalog)
+        XCTAssertFalse(issues.contains { $0.field == "network.lanComponents" })
+    }
+
+    func testValidationRejectsSolverInLAN() throws {
+        var solver = TestSupport.makeManifest(id: "solver", port: 8191)
+        solver.webPath = nil
+        let catalog = try TestSupport.makeCatalog([solver])
+        var settings = AppSettings.defaults()
+        settings.downloadDirectory = "/Users/test/Downloads"
+        settings.network.lanComponents = ["solver"]
 
         let issues = settings.validate(against: catalog)
         XCTAssertTrue(issues.contains { $0.field == "network.lanComponents" })
+    }
+
+    func testMigrationV5AddsMetadataProxyFlag() throws {
+        let v5 = makeSettingsFile(version: 5, level: "warning")
+        try JSONSerialization.data(withJSONObject: v5).write(to: store.fileURL)
+
+        let loaded = try store.load()
+
+        XCTAssertEqual(loaded.schemaVersion, AppSettings.currentSchemaVersion)
+        XCTAssertFalse(loaded.proxy.useForMetadata)
+        XCTAssertEqual(loaded.network.lanComponents, ["jellyfin", "seerr"])
+        XCTAssertEqual(loaded.logging.level, .warning)
     }
 
     func testValidatePathsRejectsMissingDirectoryWhenCreationDisabled() {

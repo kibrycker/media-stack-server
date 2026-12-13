@@ -9,6 +9,8 @@ enum ProvisioningSecretKey {
     static let radarrAPIKey = "provisioning.radarr.apiKey"
     static let prowlarrAPIKey = "provisioning.prowlarr.apiKey"
     static let bazarrAPIKey = "provisioning.bazarr.apiKey"
+    static let bazarrPassword = "provisioning.bazarr.password"
+    static let servarrPassword = "provisioning.servarr.password"
     static let transmissionPassword = "provisioning.transmission.password"
     static let seerrAPIKey = "provisioning.seerr.apiKey"
     static let solverProxyPassword = "provisioning.solver.proxyPassword"
@@ -20,6 +22,8 @@ enum ProvisioningSecretKey {
         radarrAPIKey,
         prowlarrAPIKey,
         bazarrAPIKey,
+        bazarrPassword,
+        servarrPassword,
         transmissionPassword,
         seerrAPIKey,
         solverProxyPassword,
@@ -32,6 +36,8 @@ enum ProvisioningSecretKey {
 enum ProvisioningAccount {
     static let jellyfinUsername = "admin"
     static let transmissionUsername = "mediastack"
+    static let bazarrUsername = "admin"
+    static let servarrUsername = "admin"
 
     struct WebAccess: Sendable, Equatable {
         let username: String
@@ -49,6 +55,19 @@ enum ProvisioningAccount {
             WebAccess(
                 username: transmissionUsername,
                 secretKey: ProvisioningSecretKey.transmissionPassword
+            )
+        case "bazarr":
+            WebAccess(
+                username: bazarrUsername,
+                secretKey: ProvisioningSecretKey.bazarrPassword
+            )
+        case "radarr", "sonarr", "prowlarr":
+            // Only meaningful once provisioning has created the account while
+            // exposing the component to the local network. Until then the
+            // Keychain has no secret and the UI shows no row.
+            WebAccess(
+                username: servarrUsername,
+                secretKey: ProvisioningSecretKey.servarrPassword
             )
         default:
             nil
@@ -177,6 +196,25 @@ struct ComponentPreparation: Sendable {
         return catalog.manifest(for: id)?.defaultPort ?? 0
     }
 
+    /// Whether the user explicitly exposed this component to the local network.
+    func isExposedToLAN(_ id: ComponentID) -> Bool {
+        settings.network.allowLANAccess
+            && settings.network.lanComponents.contains(id.rawValue)
+    }
+
+    /// A Servarr application is bound to all interfaces only after its own
+    /// login is active. A fresh `config.xml` starts without authentication, so
+    /// the first LAN exposure keeps the port on loopback until provisioning
+    /// creates the account.
+    func servarrBindAddress(for id: ComponentID) -> String {
+        guard isExposedToLAN(id),
+              let state = ServarrConfigFile.state(in: layout.dataDirectory(id)),
+              ServarrConfigFile.hasWorkingAuthentication(state) else {
+            return "127.0.0.1"
+        }
+        return "*"
+    }
+
     /// Writes configuration that must exist before the process starts.
     func prepare(_ id: ComponentID, port: Int) throws {
         let paths = ProvisioningPaths(settings: settings, layout: layout)
@@ -194,19 +232,31 @@ struct ComponentPreparation: Sendable {
             let key = try secrets.ensure(ProvisioningSecretKey.sonarrAPIKey)
             try ServarrConfigFile.ensure(
                 dataDirectory: layout.dataDirectory(id),
-                values: .init(port: port, apiKey: key)
+                values: .init(
+                    port: port,
+                    apiKey: key,
+                    bindAddress: servarrBindAddress(for: id)
+                )
             )
         case "radarr":
             let key = try secrets.ensure(ProvisioningSecretKey.radarrAPIKey)
             try ServarrConfigFile.ensure(
                 dataDirectory: layout.dataDirectory(id),
-                values: .init(port: port, apiKey: key)
+                values: .init(
+                    port: port,
+                    apiKey: key,
+                    bindAddress: servarrBindAddress(for: id)
+                )
             )
         case "prowlarr":
             let key = try secrets.ensure(ProvisioningSecretKey.prowlarrAPIKey)
             try ServarrConfigFile.ensure(
                 dataDirectory: layout.dataDirectory(id),
-                values: .init(port: port, apiKey: key)
+                values: .init(
+                    port: port,
+                    apiKey: key,
+                    bindAddress: servarrBindAddress(for: id)
+                )
             )
         case "transmission":
             let password = try secrets.ensure(
@@ -223,8 +273,9 @@ struct ComponentPreparation: Sendable {
                     rpcPort: port,
                     peerPort: peerPort,
                     downloadDirectory: paths.downloads.path,
-                    username: "mediastack",
-                    password: password
+                    username: ProvisioningAccount.transmissionUsername,
+                    password: password,
+                    rpcBindAddress: isExposedToLAN(id) ? "0.0.0.0" : "127.0.0.1"
                 )
             )
         case "bazarr":
@@ -232,6 +283,10 @@ struct ComponentPreparation: Sendable {
             // exist before the first spawn. Only the language profile is added
             // later through the API (it lives in Bazarr's database).
             let bazarrKey = try secrets.ensure(ProvisioningSecretKey.bazarrAPIKey)
+            let bazarrPassword = try secrets.ensure(
+                ProvisioningSecretKey.bazarrPassword,
+                kind: .password
+            )
             let sonarrKey = try secrets.ensure(ProvisioningSecretKey.sonarrAPIKey)
             let radarrKey = try secrets.ensure(ProvisioningSecretKey.radarrAPIKey)
             try BazarrConfigFile(
@@ -247,6 +302,11 @@ struct ComponentPreparation: Sendable {
                 radarr: .init(
                     port: self.port(for: ComponentID("radarr")),
                     apiKey: radarrKey
+                ),
+                ip: isExposedToLAN(id) ? "0.0.0.0" : "127.0.0.1",
+                auth: .init(
+                    username: ProvisioningAccount.bazarrUsername,
+                    passwordHash: BazarrConfigFile.passwordHash(bazarrPassword)
                 )
             )
         default:

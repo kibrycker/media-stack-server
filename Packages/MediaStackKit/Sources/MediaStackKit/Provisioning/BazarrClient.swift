@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 
 /// Bazarr keeps its settings in `config/config.yaml` under the data directory.
@@ -18,6 +19,18 @@ struct BazarrConfigFile: Sendable {
         var apiKey: String
     }
 
+    struct Auth: Sendable {
+        var username: String
+        var passwordHash: String
+    }
+
+    /// Bazarr stores the password as a lowercase MD5 hex digest.
+    static func passwordHash(_ password: String) -> String {
+        Insecure.MD5.hash(data: Data(password.utf8))
+            .map { String(format: "%02x", $0) }
+            .joined()
+    }
+
     /// Merges the app-managed keys into the existing YAML file. Every other key
     /// (providers, notifications, backup policy) is preserved verbatim.
     @discardableResult
@@ -25,16 +38,28 @@ struct BazarrConfigFile: Sendable {
         apiKey: String,
         sonarr: Arr,
         radarr: Arr,
+        ip: String = "127.0.0.1",
+        auth: Auth? = nil,
         languageProfileID: Int = 1
     ) throws -> Bool {
         var text = (try? String(contentsOf: fileURL, encoding: .utf8)) ?? "---\n"
         if !text.hasSuffix("\n") { text += "\n" }
 
+        var authValues: [(String, String)] = [
+            ("apikey", Self.scalar(apiKey)),
+        ]
+        if let auth {
+            authValues.append(contentsOf: [
+                ("type", "basic"),
+                ("username", Self.scalar(auth.username)),
+                ("password", Self.scalar(auth.passwordHash)),
+            ])
+        }
+
         let updates: [(String, [(String, String)])] = [
-            ("auth", [
-                ("apikey", Self.scalar(apiKey)),
-            ]),
+            ("auth", authValues),
             ("general", [
+                ("ip", ip),
                 ("use_sonarr", "true"),
                 ("use_radarr", "true"),
                 ("serie_default_enabled", "true"),

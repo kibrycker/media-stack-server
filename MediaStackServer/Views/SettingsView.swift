@@ -173,13 +173,28 @@ struct SettingsView: View {
             )
             if model.settingsDraft.network.allowLANAccess {
                 ForEach(model.components) { manifest in
-                    Toggle(
-                        manifest.displayName,
-                        isOn: lanBinding(manifest)
-                    )
-                    .toggleStyle(.checkbox)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Toggle(
+                            manifest.displayName,
+                            isOn: lanBinding(manifest)
+                        )
+                        .toggleStyle(.checkbox)
+
+                        if let url = model.runtime.lanWebURL(
+                            for: manifest.componentID,
+                            settings: model.settingsDraft
+                        ) {
+                            Text(url.absoluteString)
+                                .font(.caption.monospaced())
+                                .foregroundStyle(.secondary)
+                                .textSelection(.enabled)
+                        }
+                    }
                 }
             }
+            Text(model.localization[.settingsLANHint])
+                .font(.caption)
+                .foregroundStyle(.secondary)
         }
     }
 
@@ -257,6 +272,13 @@ struct SettingsView: View {
                 }
             }
 
+            Toggle(
+                model.localization[.settingsProxyMetadata],
+                isOn: $model.settingsDraft.proxy.useForMetadata
+            )
+            .toggleStyle(.checkbox)
+            .disabled(!model.settingsDraft.proxy.enabled)
+
             Text(model.localization[.settingsProxyHint])
                 .font(.caption)
                 .foregroundStyle(.secondary)
@@ -266,7 +288,14 @@ struct SettingsView: View {
     private var credentialsSection: some View {
         Section(model.localization[.settingsCredentials]) {
             ForEach(
-                [ComponentID("jellyfin"), ComponentID("transmission")],
+                [
+                    ComponentID("jellyfin"),
+                    ComponentID("radarr"),
+                    ComponentID("sonarr"),
+                    ComponentID("prowlarr"),
+                    ComponentID("transmission"),
+                    ComponentID("bazarr"),
+                ],
                 id: \.rawValue
             ) { id in
                 if let credential = model.runtime.webCredential(for: id) {

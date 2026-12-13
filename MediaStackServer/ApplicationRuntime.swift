@@ -1,4 +1,5 @@
 import AppKit
+import Darwin
 import Foundation
 
 /// Owns the process supervisor and provisioning state for the lifetime of the
@@ -116,6 +117,21 @@ final class ApplicationRuntime {
                 proxy: settings.proxy,
                 password: solverProxyPassword
             )
+            let metadataEnvironment = MetadataProxyEnvironment.make(
+                proxy: settings.proxy,
+                password: solverProxyPassword
+            )
+            var componentEnvironment: [ComponentID: [String: String]] = [:]
+            if !solverEnvironment.isEmpty {
+                componentEnvironment[solverID] = solverEnvironment
+            }
+            if !metadataEnvironment.isEmpty {
+                componentEnvironment[ComponentID("jellyfin")] = metadataEnvironment
+                componentEnvironment[ComponentID("radarr")] = metadataEnvironment
+            }
+            componentEnvironment[ComponentID("seerr")] = Self.seerrEnvironment(
+                for: settings
+            )
 
             // The hook loads settings at spawn time, so a settings change is
             // picked up on the next start even before the engine is refreshed.
@@ -137,9 +153,7 @@ final class ApplicationRuntime {
                 executables: executables,
                 ports: ports,
                 environment: [:],
-                componentEnvironment: solverEnvironment.isEmpty
-                    ? [:]
-                    : [solverID: solverEnvironment],
+                componentEnvironment: componentEnvironment,
                 autoStart: autoStart,
                 autoRestart: [:],
                 restartPolicy: RestartPolicy(),
@@ -199,7 +213,44 @@ final class ApplicationRuntime {
             await supervisor.status(for: id).state.isRunning
         }
         lastOutcomes = outcomes
+        // A Servarr login may have been created just now, so the port can be
+        // opened on the next start rather than during this one.
+        await refreshLANBindings()
         return outcomes
+    }
+
+    /// Applies bind addresses that only become valid once a component's own
+    /// login exists. Called after provisioning, which may have protected a
+    /// Servarr application that was still listening on loopback.
+    private func refreshLANBindings() async {
+        guard let supervisor, let layout, let preparation else { return }
+        for component in Self.servarrComponents {
+            let id = ComponentID(component)
+            guard let state = ServarrConfigFile.state(in: layout.dataDirectory(id)),
+                  state.bindAddress != preparation.servarrBindAddress(for: id) else {
+                continue
+            }
+            guard await supervisor.status(for: id).state.isRunning else { continue }
+            try? await supervisor.restart(id)
+        }
+    }
+
+    /// Creates the login of newly exposed Servarr applications and then opens
+    /// their ports. Without this, enabling LAN access would either expose an
+    /// open web UI or leave the port closed until the next launch.
+    private func provisionLANAuthentication(exposed: Set<String>) async {
+        guard let provisioning, let supervisor else { return }
+        for component in Self.servarrComponents where exposed.contains(component) {
+            let id = ComponentID(component)
+            guard await supervisor.status(for: id).state.isRunning else { continue }
+            _ = await provisioning.repair(
+                steps: ["\(component).auth"],
+                of: id
+            ) { probe in
+                await supervisor.status(for: probe).state.isRunning
+            }
+        }
+        await refreshLANBindings()
     }
 
     func hasRunningProcesses() async -> Bool {
@@ -227,6 +278,11 @@ final class ApplicationRuntime {
     func startComponent(_ id: ComponentID) async throws {
         guard let supervisor else { throw MediaStackError.notRunning(id.rawValue) }
         try await supervisor.start(id)
+        // A freshly started Servarr application may still be missing the login
+        // that must exist before its port can be opened to the network.
+        if Self.servarrComponents.contains(id.rawValue) {
+            await provisionLANAuthentication(exposed: [id.rawValue])
+        }
     }
 
     func stopComponent(_ id: ComponentID) async throws {
@@ -250,6 +306,68 @@ final class ApplicationRuntime {
         let port = settings.port(for: manifest)
         let path = manifest.webPath ?? "/"
         return URL(string: "http://127.0.0.1:\(port)\(path.hasPrefix("/") ? path : "/" + path)")
+    }
+
+    /// Address reachable from another computer on the same network. Only
+    /// meaningful for components the user explicitly exposed.
+    func lanWebURL(for id: ComponentID) -> URL? {
+        lanWebURL(for: id, settings: settings)
+    }
+
+    /// Same as above, but against a draft so settings can preview the address
+    /// before it is applied.
+    func lanWebURL(for id: ComponentID, settings: AppSettings) -> URL? {
+        guard settings.network.allowLANAccess,
+              settings.network.lanComponents.contains(id.rawValue),
+              let manifest = configuredCatalog?.manifest(for: id),
+              let address = Self.localIPv4Address() else {
+            return nil
+        }
+        let port = settings.port(for: manifest)
+        let path = manifest.webPath ?? "/"
+        return URL(
+            string: "http://\(address):\(port)\(path.hasPrefix("/") ? path : "/" + path)"
+        )
+    }
+
+    private static func localIPv4Address() -> String? {
+        var interfaces: UnsafeMutablePointer<ifaddrs>?
+        guard getifaddrs(&interfaces) == 0, let first = interfaces else {
+            return nil
+        }
+        defer { freeifaddrs(interfaces) }
+
+        var fallback: String?
+        for pointer in sequence(first: first, next: { $0.pointee.ifa_next }) {
+            let flags = Int32(pointer.pointee.ifa_flags)
+            guard flags & IFF_UP != 0, flags & IFF_LOOPBACK == 0,
+                  let address = pointer.pointee.ifa_addr,
+                  address.pointee.sa_family == UInt8(AF_INET) else {
+                continue
+            }
+            var host = [CChar](repeating: 0, count: Int(NI_MAXHOST))
+            let result = getnameinfo(
+                address,
+                socklen_t(address.pointee.sa_len),
+                &host,
+                socklen_t(host.count),
+                nil,
+                0,
+                NI_NUMERICHOST
+            )
+            guard result == 0 else { continue }
+            let value = host.withUnsafeBufferPointer { buffer -> String in
+                guard let base = buffer.baseAddress else { return "" }
+                return String(cString: base)
+            }
+            guard !value.hasPrefix("169.254.") else { continue }
+            if let name = pointer.pointee.ifa_name,
+               String(cString: name) == "en0" {
+                return value
+            }
+            if fallback == nil { fallback = value }
+        }
+        return fallback
     }
 
     func port(for id: ComponentID) -> Int? {
@@ -287,6 +405,24 @@ final class ApplicationRuntime {
             proxy: settings.proxy,
             password: password
         )
+    }
+
+    private func metadataProxyEnvironment(
+        for settings: AppSettings
+    ) -> [String: String] {
+        let password = try? secrets.secret(
+            for: ProvisioningSecretKey.solverProxyPassword
+        )
+        return MetadataProxyEnvironment.make(
+            proxy: settings.proxy,
+            password: password
+        )
+    }
+
+    static func seerrEnvironment(for settings: AppSettings) -> [String: String] {
+        let exposed = settings.network.allowLANAccess
+            && settings.network.lanComponents.contains("seerr")
+        return ["HOST": exposed ? "0.0.0.0" : "127.0.0.1"]
     }
 
     func logURL(for id: ComponentID) -> URL? {
@@ -473,6 +609,16 @@ final class ApplicationRuntime {
         let previousPassword = try? secrets.secret(
             for: ProvisioningSecretKey.solverProxyPassword
         )
+        let previousMetadataEnvironment = metadataProxyEnvironment(
+            for: previousSettings
+        )
+        let networkChanged = newSettings.network != previousSettings.network
+        let proxyParametersChanged =
+            newSettings.proxy.enabled != previousSettings.proxy.enabled
+            || newSettings.proxy.server != previousSettings.proxy.server
+            || newSettings.proxy.username != previousSettings.proxy.username
+            || proxyPassword != nil
+            || clearProxyPassword
         let proxyChanged = newSettings.proxy != previousSettings.proxy
             || proxyPassword != nil
             || clearProxyPassword
@@ -525,7 +671,51 @@ final class ApplicationRuntime {
             return
         }
 
-        guard proxyChanged, let supervisor else { return }
+        guard let supervisor else { return }
+
+        if networkChanged {
+            let previous = Self.exposedComponents(previousSettings)
+            let current = Self.exposedComponents(newSettings)
+            let changed = previous.symmetricDifference(current)
+            let seerrID = ComponentID("seerr")
+            let jellyfinID = ComponentID("jellyfin")
+            for component in changed {
+                let id = ComponentID(component)
+                // Jellyfin binds every interface on its own; only the address
+                // shown in settings depends on this choice.
+                if id == jellyfinID { continue }
+                if id == seerrID {
+                    await supervisor.updateComponentEnvironment(
+                        Self.seerrEnvironment(for: newSettings),
+                        for: id
+                    )
+                }
+                guard await supervisor.status(for: id).state.isRunning else {
+                    continue
+                }
+                try await supervisor.restart(id)
+            }
+            await provisionLANAuthentication(
+                exposed: current.subtracting(previous)
+            )
+        }
+
+        let newMetadataEnvironment = metadataProxyEnvironment(for: newSettings)
+        if newMetadataEnvironment != previousMetadataEnvironment {
+            for component in ["jellyfin", "radarr"] {
+                let id = ComponentID(component)
+                await supervisor.updateComponentEnvironment(
+                    newMetadataEnvironment,
+                    for: id
+                )
+                guard await supervisor.status(for: id).state.isRunning else {
+                    continue
+                }
+                try await supervisor.restart(id)
+            }
+        }
+
+        guard proxyParametersChanged else { return }
         let solverID = ComponentID("solver")
         await supervisor.updateComponentEnvironment(
             solverProxyEnvironment(for: newSettings),
@@ -547,6 +737,15 @@ final class ApplicationRuntime {
             throw SolverProxyError.applyFailed(error.localizedDescription)
         }
     }
+
+    private static func exposedComponents(_ settings: AppSettings) -> Set<String> {
+        guard settings.network.allowLANAccess else { return [] }
+        return Set(settings.network.lanComponents)
+    }
+
+    /// Components whose bind address the application manages and whose own
+    /// login must therefore exist before the port can be opened.
+    static let servarrComponents = ["sonarr", "radarr", "prowlarr"]
 
     private func restoreProxyPassword(_ password: String?) {
         if let password, !password.isEmpty {

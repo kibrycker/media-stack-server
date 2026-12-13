@@ -77,17 +77,26 @@ struct NetworkSettings: Codable, Sendable, Equatable {
     }
 }
 
-/// Outbound proxy used only by the solver's browser engine. The password is
+/// Outbound proxy for the solver's browser engine and, when explicitly
+/// enabled, for metadata requests of Jellyfin and Radarr. The password is
 /// deliberately absent: it lives in the Keychain.
 struct ProxySettings: Codable, Sendable, Equatable {
     var enabled: Bool
     var server: String
     var username: String
+    /// Allows Jellyfin and Radarr to reach TMDb through the same proxy.
+    var useForMetadata: Bool
 
-    init(enabled: Bool = false, server: String = "", username: String = "") {
+    init(
+        enabled: Bool = false,
+        server: String = "",
+        username: String = "",
+        useForMetadata: Bool = false
+    ) {
         self.enabled = enabled
         self.server = server
         self.username = username
+        self.useForMetadata = useForMetadata
     }
 
     /// Returns the normalized issues for the proxy fields. `AppSettings.validate`
@@ -191,7 +200,7 @@ struct BrowserSettings: Codable, Sendable, Equatable {
 
 /// Persisted application settings. Secrets never live here; they are stored in Keychain.
 struct AppSettings: Codable, Sendable, Equatable {
-    static let currentSchemaVersion = 5
+    static let currentSchemaVersion = 6
 
     var schemaVersion: Int
     var mediaDirectories: [String]
@@ -418,7 +427,8 @@ extension AppSettings {
                         )
                     )
                 )
-            } else if !["jellyfin", "seerr"].contains(component) {
+            } else if component == "solver"
+                        || catalog.manifest(for: ComponentID(component))?.webPath == nil {
                 issues.append(
                     SettingsIssue(
                         field: "network.lanComponents",

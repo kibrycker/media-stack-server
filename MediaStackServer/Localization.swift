@@ -76,6 +76,7 @@ enum L10nKey: String, CaseIterable {
     case settingsNetwork
     case settingsAllowLAN
     case settingsLANComponents
+    case settingsLANHint
     case settingsLogging
     case settingsLogLevel
     case settingsLogLevelHint
@@ -109,6 +110,7 @@ enum L10nKey: String, CaseIterable {
     case settingsProxyPasswordSaved
     case settingsProxyRemovePassword
     case settingsProxyClearPending
+    case settingsProxyMetadata
     case settingsProxyHint
     case settingsBrowser
     case settingsBrowserDefault
@@ -328,6 +330,12 @@ final class Localization {
         .settingsNetwork: ("Сеть", "Network"),
         .settingsAllowLAN: ("Доступ из локальной сети", "Allow access from the local network"),
         .settingsLANComponents: ("Компоненты в локальной сети", "Components on the local network"),
+        .settingsLANHint: (
+            "Компоненты становятся доступны другим устройствам только после явного выбора. "
+                + "Solver остаётся доступен только на этом Mac.",
+            "Components become reachable from other devices only after you select them. "
+                + "The solver remains available only on this Mac."
+        ),
         .settingsLogging: ("Логирование", "Logging"),
         .settingsLogLevel: ("Уровень логов", "Log level"),
         .settingsLogLevelHint: (
@@ -359,9 +367,11 @@ final class Localization {
         .settingsCredentials: ("Доступ к веб-интерфейсам", "Web interface access"),
         .settingsCredentialsHint: (
             "Пароли созданы автоматически и хранятся в связке ключей. "
-                + "Они нужны только при ручном входе в Jellyfin или Transmission.",
+                + "Они нужны при входе в Jellyfin, Radarr, Sonarr, Prowlarr, "
+                + "Transmission или Bazarr. Пароль, заданный вручную, приложению не известен.",
             "Passwords were generated automatically and are stored in the Keychain. "
-                + "They are only needed when signing in to Jellyfin or Transmission manually."
+                + "They are needed to sign in to Jellyfin, Radarr, Sonarr, Prowlarr, "
+                + "Transmission or Bazarr. A password you set yourself is unknown to the app."
         ),
         .settingsUsername: ("Пользователь", "Username"),
         .settingsShowPassword: ("Показать пароль", "Show password"),
@@ -383,13 +393,19 @@ final class Localization {
             "Пароль будет удалён при применении.",
             "The password will be removed when you apply the settings."
         ),
+        .settingsProxyMetadata: (
+            "Использовать для метаданных Jellyfin и Radarr",
+            "Use for Jellyfin and Radarr metadata"
+        ),
         .settingsProxyHint: (
-            "Прокси используется только браузерным движком Solver. "
-                + "Остальные компоненты ходят в сеть напрямую. "
-                + "После изменения Solver перезапустится.",
-            "The proxy is used only by the solver browser engine. "
-                + "All other components connect directly. "
-                + "The solver will restart after a change."
+            "Прокси используется браузерным движком Solver. "
+                + "Если включить метаданные, через него также пойдут запросы к TMDb "
+                + "и загрузка постеров Jellyfin и Radarr — это расходует трафик прокси. "
+                + "После изменения перезапустятся затронутые компоненты.",
+            "The proxy is used by the solver browser engine. "
+                + "When metadata is enabled, TMDb requests and poster downloads for "
+                + "Jellyfin and Radarr also go through it, consuming proxy traffic. "
+                + "Affected components restart after a change."
         ),
         .settingsBrowser: ("Браузер для веб-интерфейсов", "Browser for web interfaces"),
         .settingsBrowserDefault: (
