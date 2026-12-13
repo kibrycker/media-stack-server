@@ -96,6 +96,7 @@ enum TestSupport {
         autoRestart: [String: Bool] = [:],
         environment: [String: String] = [:],
         componentEnvironment: [String: [String: String]] = [:],
+        portReleaseTimeout: Duration = .seconds(2),
         policy: RestartPolicy = RestartPolicy(
             maxAttempts: 3,
             initialDelaySeconds: 0.1,
@@ -126,6 +127,7 @@ enum TestSupport {
             ),
             restartPolicy: policy,
             stopTimeout: .seconds(2),
+            portReleaseTimeout: portReleaseTimeout,
             healthChecker: HealthChecker(),
             logRotator: LogRotator(maxBytes: 10 * 1024 * 1024, maxFiles: 3),
             shimURL: nil

@@ -4,24 +4,29 @@
 
 Прокси уже хранится в `ProxySettings` (`enabled`, `server`, `username`), пароль — в
 Keychain (`provisioning.solver.proxyPassword`). `SolverProxyEnvironment` превращает это в
-`PROXY_SERVER`, `PROXY_USERNAME`, `PROXY_PASSWORD` для Solver. Jellyfin и Radarr — .NET
-приложения; `HttpClient` в .NET на macOS читает стандартные переменные
+`PROXY_SERVER`, `PROXY_USERNAME`, `PROXY_PASSWORD` для Solver. Jellyfin, Radarr и Sonarr —
+.NET приложения; `HttpClient` в .NET на macOS читает стандартные переменные
 `HTTP_PROXY`/`HTTPS_PROXY`/`ALL_PROXY`/`NO_PROXY`.
 
 Проверка на локальном Radarr: без прокси запрос к RadarrAPI/TMDb завершается ошибкой,
 с `HTTPS_PROXY` поиск фильма возвращает `200` и список результатов. Jellyfin использует
-тот же `HttpClient`, поэтому получает прокси тем же способом.
+тот же `HttpClient`, поэтому получает прокси тем же способом; Sonarr обращается к TVDB
+через тот же стек.
+
+Seerr настроен иначе: у него есть собственная настройка прокси с фильтром обхода
+(`network.proxy`), поэтому он не входит в выбор компонентов и переменные окружения
+не получает.
 
 ## Goals / Non-Goals
 
 **Goals**
-- Один переключатель, использующий уже настроенный прокси.
-- Прокси только для Jellyfin и Radarr.
-- Отсутствие изменений при выключенном переключателе.
-- Пароль остаётся в Keychain.
+- Пользователь сам отмечает, какие компоненты ходят за метаданными через прокси.
+- Один источник истины — настройки MediaStack; пароль остаётся в Keychain.
+- Локальные адреса никогда не проходят через прокси.
+- Отсутствие изменений при выключенном прокси.
 
 **Non-Goals**
-- Прокси для остальных компонентов.
+- Прокси для Prowlarr, Transmission, Bazarr и Seerr (у Seerr — своя настройка).
 - Настройка прокси в веб-интерфейсах Jellyfin/Seerr.
 - Изменение DNS, `/etc/hosts` или системных сетевых настроек.
 
@@ -31,78 +36,80 @@ Keychain (`provisioning.solver.proxyPassword`). `SolverProxyEnvironment` пре�
 
 ```swift
 struct ProxySettings: Codable, Sendable, Equatable {
+    static let metadataComponentIDs = ["jellyfin", "radarr", "sonarr"]
+
     var enabled: Bool
     var server: String
     var username: String
-    var useForMetadata: Bool   // новое, по умолчанию false
+    var metadataComponents: [String]   // новое, по умолчанию []
 }
 ```
 
-`AppSettings.currentSchemaVersion` повышается до 6. Миграция v5 → v6 добавляет
-`"useForMetadata": false` в существующую секцию `proxy`, не меняя остальные значения.
-Пароль в модели отсутствует, как и раньше.
+`AppSettings.currentSchemaVersion` повышается до 7. Миграция v6 → v7 заменяет
+`useForMetadata` на `metadataComponents`: включённый переключатель превращается в полный
+набор `["jellyfin", "radarr", "sonarr"]` (выбор пользователя сохраняется), выключенный — в
+пустой массив. Старый ключ из файла удаляется. Пароль в модели отсутствует, как и раньше.
+
+Валидация `proxy.validate()` отклоняет неизвестные идентификаторы в
+`proxy.metadataComponents`.
 
 ### Построение окружения
 
-В `SolverProxy.swift` появляется общая функция:
+В `SolverProxy.swift` общий построитель:
 
 ```swift
-enum ProxyEnvironment {
-    static func metadata(proxy: ProxySettings, password: String?) -> [String: String]
+enum MetadataProxyEnvironment {
+    static func make(proxy: ProxySettings, password: String?) -> [String: String]
+    static func bypassList() -> String
 }
 ```
 
 Правила:
 
-1. Если `proxy.enabled == false` или `useForMetadata == false` — пустой словарь.
-2. Адрес берётся из `proxy.server`; логин и пароль percent-кодируются и вставляются в
-   `http://user:pass@host:port`.
-3. Возвращаются `HTTPS_PROXY`, `HTTP_PROXY`, `ALL_PROXY` и
-   `NO_PROXY=127.0.0.1,localhost,::1`.
-4. Значения не логируются; диагностика маскирует пароль существующим механизмом.
+1. Если `proxy.enabled == false` или `metadataComponents` пуст — пустой словарь.
+2. Адрес берётся из `proxy.server`; логин и пароль percent-кодируются.
+3. Возвращаются `HTTPS_PROXY`, `HTTP_PROXY`, `ALL_PROXY`, `NO_PROXY` и `no_proxy`.
+4. `NO_PROXY` строится из loopback (`127.0.0.1`, `localhost`, `::1`), приватных
+   диапазонов (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `169.254.0.0/16`) и
+   всех адресов локальных интерфейсов, полученных через `getifaddrs`, — это гарантирует,
+   что запросы компонентов друг к другу и в домашнюю сеть идут напрямую, даже если
+   рантайм не понимает CIDR-записи.
+5. Значения не логируются; диагностика маскирует пароль существующим механизмом.
 
 ### Применение к процессам
 
-`ApplicationRuntime.build` формирует `componentEnvironment`:
+`ApplicationRuntime.build` формирует `componentEnvironment` для каждого компонента из
+`settings.proxy.metadataComponents`; пустой словарь не добавляется.
 
-```swift
-var componentEnvironment: [ComponentID: [String: String]] = [:]
-componentEnvironment[ComponentID("solver")] = solverEnvironment
-let metadata = ProxyEnvironment.metadata(proxy: settings.proxy, password: password)
-componentEnvironment[ComponentID("jellyfin")] = metadata
-componentEnvironment[ComponentID("radarr")] = metadata
-```
-
-Пустой словарь не добавляется, чтобы не переопределять окружение без необходимости.
 `ProcessSupervisor` уже поддерживает `updateComponentEnvironment` и перезапуск.
 
 ### Применение изменений
 
 `ApplicationRuntime.apply(settings:)`:
 
-- `proxyChanged` вычисляется как раньше.
-- `metadataChanged` — изменился `useForMetadata` или параметры прокси при включённом
-  переключателе.
-- При `metadataChanged` обновляется окружение Jellyfin и Radarr; запущенные процессы
-  перезапускаются, остановленные остаются остановленными.
-- При изменении только общих параметров прокси Solver перезапускается, как раньше.
+- Окружение вычисляется отдельно для каждого из `ProxySettings.metadataComponentIDs`
+  (прежнее — с прежним паролем, новое — с уже сохранённым).
+- Перезапускаются только компоненты, чьё окружение реально изменилось; отмеченный
+  компонент получает прокси, снятый — освобождается от него.
+- При изменении общих параметров прокси Solver перезапускается, как раньше.
 - Пароль прокси сохраняется/удаляется в Keychain до записи настроек; при ошибке
   восстанавливается прежнее значение.
 
 ### Интерфейс
 
-В секции прокси после полей ввода появляется `Toggle`:
+В секции прокси после полей ввода — подпись «Прокси для метаданных (компоненты)» и
+переключатели-чекбоксы для Jellyfin, Radarr и Sonarr (названия берутся из каталога).
+Переключатели неактивны, если общий прокси выключен, но значение сохраняется.
 
-- RU: «Использовать для метаданных Jellyfin и Radarr»
-- EN: «Use for Jellyfin and Radarr metadata»
-
-Подсказка объясняет, что через прокси пойдут запросы к TMDb и загрузка постеров, поэтому
-расходуется трафик прокси. Переключатель неактивен, если общий прокси выключен.
+Подсказка объясняет, что через прокси пойдут запросы к TMDb/TVDB и загрузка постеров,
+что локальные адреса исключены, и что затронутые компоненты перезапускаются.
 
 ## Risks
 
-- Прокси может не поддерживать CONNECT для нужных хостов; тогда Jellyfin и Radarr
-  покажут сетевую ошибку, а приложение — понятное сообщение в логах компонента.
-- Постеры занимают больше трафика, чем JSON метаданных. Пользователь включает это явно.
-- .NET читает переменные окружения при создании первого `HttpClient`; поэтому изменение
+- Прокси может не поддерживать CONNECT для нужных хостов; тогда компонент покажет
+  сетевую ошибку, а приложение — понятное сообщение в логах компонента.
+- Постеры занимают больше трафика, чем JSON метаданных; поэтому выбор покомпонентный.
+- .NET читает переменные окружения при создании первого `HttpClient`; изменение
   требует перезапуска процесса, а не только обновления окружения.
+- Список `NO_PROXY` обновляется при каждом запуске процесса; смена адреса интерфейса
+  требует перезапуска компонента.

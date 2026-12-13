@@ -21,7 +21,7 @@ final class SettingsTests: XCTestCase {
         XCTAssertTrue(settings.mediaDirectories.isEmpty)
         XCTAssertTrue(settings.ports.isEmpty)
         XCTAssertFalse(settings.proxy.enabled)
-        XCTAssertFalse(settings.proxy.useForMetadata)
+        XCTAssertTrue(settings.proxy.metadataComponents.isEmpty)
         XCTAssertNil(settings.browser.bundleIdentifier)
     }
 
@@ -83,33 +83,64 @@ final class SettingsTests: XCTestCase {
         XCTAssertEqual(enabled["PROXY_PASSWORD"], "secret")
     }
 
-    func testMetadataProxyEnvironmentOnlyWhenOptedIn() {
-        let disabled = MetadataProxyEnvironment.make(
+    func testMetadataProxyEnvironmentOnlyWhenSelected() {
+        let unselected = MetadataProxyEnvironment.make(
             proxy: ProxySettings(
                 enabled: true,
                 server: "http://proxy.example:8080",
-                useForMetadata: false
+                metadataComponents: []
             ),
             password: "secret"
         )
-        XCTAssertTrue(disabled.isEmpty)
+        XCTAssertTrue(unselected.isEmpty)
 
-        let enabled = MetadataProxyEnvironment.make(
+        let proxyOff = MetadataProxyEnvironment.make(
+            proxy: ProxySettings(
+                enabled: false,
+                server: "http://proxy.example:8080",
+                metadataComponents: ["jellyfin"]
+            ),
+            password: "secret"
+        )
+        XCTAssertTrue(proxyOff.isEmpty)
+
+        let selected = MetadataProxyEnvironment.make(
             proxy: ProxySettings(
                 enabled: true,
                 server: "http://proxy.example:8080",
                 username: "user",
-                useForMetadata: true
+                metadataComponents: ["jellyfin"]
             ),
             password: "p@ss:word"
         )
         XCTAssertEqual(
-            enabled["HTTPS_PROXY"],
+            selected["HTTPS_PROXY"],
             "http://user:p%40ss%3Aword@proxy.example:8080"
         )
-        XCTAssertEqual(enabled["HTTP_PROXY"], enabled["HTTPS_PROXY"])
-        XCTAssertEqual(enabled["ALL_PROXY"], enabled["HTTPS_PROXY"])
-        XCTAssertEqual(enabled["NO_PROXY"], "127.0.0.1,localhost,::1")
+        XCTAssertEqual(selected["HTTP_PROXY"], selected["HTTPS_PROXY"])
+        XCTAssertEqual(selected["ALL_PROXY"], selected["HTTPS_PROXY"])
+
+        // Local and private addresses always bypass the proxy.
+        let bypass = selected["NO_PROXY"] ?? ""
+        XCTAssertTrue(bypass.contains("127.0.0.1"))
+        XCTAssertTrue(bypass.contains("localhost"))
+        XCTAssertTrue(bypass.contains("::1"))
+        XCTAssertTrue(bypass.contains("192.168.0.0/16"))
+        XCTAssertTrue(bypass.contains("10.0.0.0/8"))
+        XCTAssertEqual(selected["no_proxy"], bypass)
+    }
+
+    func testMetadataProxyEnvironmentRejectsUnknownComponent() throws {
+        var settings = AppSettings.defaults()
+        settings.downloadDirectory = "/Users/test/Downloads"
+        settings.proxy.enabled = true
+        settings.proxy.server = "http://proxy.example:8080"
+        settings.proxy.metadataComponents = ["solver"]
+
+        let issues = settings.validate(against: try TestSupport.makeCatalog([
+            TestSupport.makeManifest(id: "solver", port: 8191),
+        ]))
+        XCTAssertTrue(issues.contains { $0.field == "proxy.metadataComponents" })
     }
 
     func testSaveAndLoadRoundTrip() throws {
@@ -161,7 +192,7 @@ final class SettingsTests: XCTestCase {
         XCTAssertFalse(loaded.network.allowLANAccess)
         XCTAssertFalse(loaded.proxy.enabled)
         XCTAssertEqual(loaded.proxy.server, "")
-        XCTAssertFalse(loaded.proxy.useForMetadata)
+        XCTAssertTrue(loaded.proxy.metadataComponents.isEmpty)
         XCTAssertNil(loaded.browser.bundleIdentifier)
 
         let backup = root.appendingPathComponent("settings.v1.bak")
@@ -386,9 +417,49 @@ final class SettingsTests: XCTestCase {
         let loaded = try store.load()
 
         XCTAssertEqual(loaded.schemaVersion, AppSettings.currentSchemaVersion)
-        XCTAssertFalse(loaded.proxy.useForMetadata)
+        XCTAssertTrue(loaded.proxy.metadataComponents.isEmpty)
         XCTAssertEqual(loaded.network.lanComponents, ["jellyfin", "seerr"])
         XCTAssertEqual(loaded.logging.level, .warning)
+    }
+
+    func testMigrationV6SplitsMetadataFlagIntoComponents() throws {
+        // A v6 installation that opted in keeps the same components.
+        var optedIn = makeSettingsFile(version: 6, level: "warning")
+        optedIn["proxy"] = [
+            "enabled": true,
+            "server": "http://proxy.example:8080",
+            "username": "user",
+            "useForMetadata": true,
+        ]
+        try JSONSerialization.data(withJSONObject: optedIn).write(to: store.fileURL)
+        let loadedOptedIn = try store.load()
+        XCTAssertEqual(loadedOptedIn.schemaVersion, AppSettings.currentSchemaVersion)
+        XCTAssertEqual(
+            loadedOptedIn.proxy.metadataComponents,
+            ProxySettings.metadataComponentIDs
+        )
+        // The migration is persisted by the next save.
+        try store.save(loadedOptedIn)
+        let saved = try JSONSerialization.jsonObject(
+            with: Data(contentsOf: store.fileURL)
+        ) as? [String: Any]
+        let savedProxy = saved?["proxy"] as? [String: Any]
+        XCTAssertNil(
+            savedProxy?["useForMetadata"],
+            "the flag must not survive the migration"
+        )
+
+        // A v6 installation without the flag stays direct.
+        var notOptedIn = makeSettingsFile(version: 6, level: "warning")
+        notOptedIn["proxy"] = [
+            "enabled": false,
+            "server": "",
+            "username": "",
+            "useForMetadata": false,
+        ]
+        try JSONSerialization.data(withJSONObject: notOptedIn).write(to: store.fileURL)
+        let loadedPlain = try store.load()
+        XCTAssertTrue(loadedPlain.proxy.metadataComponents.isEmpty)
     }
 
     func testValidatePathsRejectsMissingDirectoryWhenCreationDisabled() {

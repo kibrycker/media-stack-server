@@ -14,7 +14,7 @@ struct HealthChecker: Sendable {
             return await checkHTTP(
                 port: port,
                 path: path,
-                expectedStatus: check.expectedStatus,
+                expectedStatuses: check.acceptedStatuses,
                 timeout: check.intervalSeconds
             )
         case .tcp:
@@ -31,7 +31,7 @@ struct HealthChecker: Sendable {
     private func checkHTTP(
         port: Int,
         path: String,
-        expectedStatus: Int,
+        expectedStatuses: [Int],
         timeout: TimeInterval
     ) async -> Bool {
         guard let url = URL(string: "http://127.0.0.1:\(port)\(path)") else {
@@ -44,7 +44,7 @@ struct HealthChecker: Sendable {
         do {
             let (_, response) = try await URLSession.shared.data(for: request)
             guard let http = response as? HTTPURLResponse else { return false }
-            return http.statusCode == expectedStatus
+            return expectedStatuses.contains(http.statusCode)
         } catch {
             return false
         }

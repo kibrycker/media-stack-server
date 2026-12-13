@@ -81,22 +81,28 @@ struct NetworkSettings: Codable, Sendable, Equatable {
 /// enabled, for metadata requests of Jellyfin and Radarr. The password is
 /// deliberately absent: it lives in the Keychain.
 struct ProxySettings: Codable, Sendable, Equatable {
+    /// Components whose outbound requests may be routed through the proxy for
+    /// metadata. The user opts in per component; everyone else keeps the
+    /// direct connection.
+    static let metadataComponentIDs = ["jellyfin", "radarr", "sonarr"]
+
     var enabled: Bool
     var server: String
     var username: String
-    /// Allows Jellyfin and Radarr to reach TMDb through the same proxy.
-    var useForMetadata: Bool
+    /// Selected components (a subset of `metadataComponentIDs`) that reach
+    /// TMDb/TVDB through the proxy.
+    var metadataComponents: [String]
 
     init(
         enabled: Bool = false,
         server: String = "",
         username: String = "",
-        useForMetadata: Bool = false
+        metadataComponents: [String] = []
     ) {
         self.enabled = enabled
         self.server = server
         self.username = username
-        self.useForMetadata = useForMetadata
+        self.metadataComponents = metadataComponents
     }
 
     /// Returns the normalized issues for the proxy fields. `AppSettings.validate`
@@ -185,6 +191,17 @@ struct ProxySettings: Codable, Sendable, Equatable {
                 )
             ))
         }
+
+        for component in metadataComponents
+        where !Self.metadataComponentIDs.contains(component) {
+            issues.append((
+                "proxy.metadataComponents",
+                MSLocalization.text(
+                    "Неизвестный компонент \(component) для прокси метаданных",
+                    "Unknown metadata proxy component \(component)"
+                )
+            ))
+        }
         return issues
     }
 }
@@ -200,7 +217,7 @@ struct BrowserSettings: Codable, Sendable, Equatable {
 
 /// Persisted application settings. Secrets never live here; they are stored in Keychain.
 struct AppSettings: Codable, Sendable, Equatable {
-    static let currentSchemaVersion = 6
+    static let currentSchemaVersion = 7
 
     var schemaVersion: Int
     var mediaDirectories: [String]

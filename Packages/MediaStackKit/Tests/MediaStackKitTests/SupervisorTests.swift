@@ -635,7 +635,8 @@ final class SupervisorTests: XCTestCase {
         let supervisor = try makeSupervisor(
             manifests: [TestSupport.makeManifest(id: "fake", port: port, health: versionHealth)],
             executables: ["fake": script],
-            ports: ["fake": port]
+            ports: ["fake": port],
+            portReleaseTimeout: .milliseconds(300)
         )
 
         do {
@@ -710,6 +711,7 @@ final class SupervisorTests: XCTestCase {
         autoRestart: [String: Bool] = [:],
         environment: [String: String] = [:],
         componentEnvironment: [String: [String: String]] = [:],
+        portReleaseTimeout: Duration = .seconds(2),
         policy: RestartPolicy = RestartPolicy(
             maxAttempts: 3,
             initialDelaySeconds: 0.1,
@@ -725,6 +727,7 @@ final class SupervisorTests: XCTestCase {
             autoRestart: autoRestart,
             environment: environment,
             componentEnvironment: componentEnvironment,
+            portReleaseTimeout: portReleaseTimeout,
             policy: policy
         )
         supervisors.append(supervisor)

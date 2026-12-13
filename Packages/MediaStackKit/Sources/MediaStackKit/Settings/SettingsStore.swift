@@ -68,6 +68,25 @@ enum SettingsMigrations {
                 ]
             }
         },
+        SettingsMigration(fromVersion: 6) { object in
+            // v7 replaces the single useForMetadata flag with an explicit
+            // per-component selection. Installations that opted in keep the
+            // previous set of components; everyone else opts out.
+            if var proxy = object["proxy"] as? [String: Any] {
+                let optedIn = proxy.removeValue(forKey: "useForMetadata") as? Bool ?? false
+                proxy["metadataComponents"] = optedIn
+                    ? ProxySettings.metadataComponentIDs
+                    : [String]()
+                object["proxy"] = proxy
+            } else {
+                object["proxy"] = [
+                    "enabled": false,
+                    "server": "",
+                    "username": "",
+                    "metadataComponents": [String](),
+                ]
+            }
+        },
     ]
     }
 }

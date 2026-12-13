@@ -267,6 +267,17 @@ enum CatalogValidator {
                     )
                 )
             }
+            for status in health.acceptStatuses where !(100...599).contains(status) {
+                issues.append(
+                    CatalogIssue(
+                        component: name,
+                        message: MSLocalization.text(
+                            "Некорректный принимаемый HTTP-статус \(status)",
+                            "Invalid accepted HTTP status \(status)"
+                        )
+                    )
+                )
+            }
         case .tcp:
             break
         case .command:

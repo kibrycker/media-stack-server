@@ -24,6 +24,9 @@ struct SupervisorConfiguration: Sendable {
     var autoRestart: [ComponentID: Bool]
     var restartPolicy: RestartPolicy
     var stopTimeout: Duration
+    /// How long `start` waits for a port left behind by a process that was
+    /// just stopped before reporting a conflict.
+    var portReleaseTimeout: Duration
     var healthChecker: HealthChecker
     var logRotator: LogRotator
     /// Optional watchdog shim. Tests and command probes run without it.
@@ -44,6 +47,7 @@ struct SupervisorConfiguration: Sendable {
         autoRestart: [ComponentID: Bool] = [:],
         restartPolicy: RestartPolicy = RestartPolicy(),
         stopTimeout: Duration = .seconds(10),
+        portReleaseTimeout: Duration = .seconds(8),
         healthChecker: HealthChecker = HealthChecker(),
         logRotator: LogRotator = LogRotator(),
         shimURL: URL? = nil,
@@ -60,6 +64,7 @@ struct SupervisorConfiguration: Sendable {
         self.autoRestart = autoRestart
         self.restartPolicy = restartPolicy
         self.stopTimeout = stopTimeout
+        self.portReleaseTimeout = portReleaseTimeout
         self.healthChecker = healthChecker
         self.logRotator = logRotator
         self.shimURL = shimURL
@@ -176,7 +181,10 @@ actor ProcessSupervisor {
         }
 
         let port = configuration.ports[id] ?? manifest.defaultPort
-        guard PortChecker.isFree(port: port) else {
+        guard await Self.waitForPortRelease(
+            port,
+            timeout: configuration.portReleaseTimeout
+        ) else {
             throw MediaStackError.portInUse(component: id.rawValue, port: port)
         }
 
@@ -329,8 +337,35 @@ actor ProcessSupervisor {
     }
 
     func restart(_ id: ComponentID) async throws {
+        // `stop` also stops the transitive dependents of `id`. Remember which
+        // of them were running so a restart does not silently leave them off.
+        let runningDependents = Set(
+            configuration.catalog.transitiveDependents(of: id).filter {
+                statuses[$0]?.state == .running
+            }
+        )
         try await stop(id)
         try await start(id)
+        for dependent in configuration.catalog.startOrder
+        where runningDependents.contains(dependent) {
+            guard statuses[dependent]?.state != .running else { continue }
+            try? await start(dependent)
+        }
+    }
+
+    /// A component that was just stopped may still hold its socket for a
+    /// moment (Bazarr's child process outlives its launcher), so give the
+    /// port a short grace period before reporting a conflict.
+    private static func waitForPortRelease(
+        _ port: Int,
+        timeout: Duration = .seconds(8)
+    ) async -> Bool {
+        let deadline = ContinuousClock.now + timeout
+        while ContinuousClock.now < deadline {
+            if PortChecker.isFree(port: port) { return true }
+            try? await Task.sleep(for: .milliseconds(200))
+        }
+        return PortChecker.isFree(port: port)
     }
 
     func startAll() async {

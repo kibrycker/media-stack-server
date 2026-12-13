@@ -272,12 +272,16 @@ struct SettingsView: View {
                 }
             }
 
-            Toggle(
-                model.localization[.settingsProxyMetadata],
-                isOn: $model.settingsDraft.proxy.useForMetadata
-            )
-            .toggleStyle(.checkbox)
-            .disabled(!model.settingsDraft.proxy.enabled)
+            Text(model.localization[.settingsProxyMetadata])
+                .font(.callout)
+            ForEach(ProxySettings.metadataComponentIDs, id: \.self) { component in
+                Toggle(
+                    metadataComponentTitle(component),
+                    isOn: metadataBinding(component)
+                )
+                .toggleStyle(.checkbox)
+                .disabled(!model.settingsDraft.proxy.enabled)
+            }
 
             Text(model.localization[.settingsProxyHint])
                 .font(.caption)
@@ -502,6 +506,29 @@ struct SettingsView: View {
         Binding(
             get: { model.settingsDraft.isAutoStart(manifest) },
             set: { model.settingsDraft.autoStart[manifest.id] = $0 }
+        )
+    }
+
+    private func metadataComponentTitle(_ component: String) -> String {
+        model.components.first { $0.id == component }?.displayName ?? component
+    }
+
+    private func metadataBinding(_ component: String) -> Binding<Bool> {
+        Binding(
+            get: {
+                model.settingsDraft.proxy.metadataComponents.contains(component)
+            },
+            set: { isOn in
+                var list = model.settingsDraft.proxy.metadataComponents
+                if isOn {
+                    if !list.contains(component) { list.append(component) }
+                } else {
+                    list.removeAll { $0 == component }
+                }
+                // Keep the canonical order so equality checks never see churn.
+                model.settingsDraft.proxy.metadataComponents =
+                    ProxySettings.metadataComponentIDs.filter { list.contains($0) }
+            }
         )
     }
 

@@ -394,17 +394,19 @@ final class Localization {
             "The password will be removed when you apply the settings."
         ),
         .settingsProxyMetadata: (
-            "Использовать для метаданных Jellyfin и Radarr",
-            "Use for Jellyfin and Radarr metadata"
+            "Прокси для метаданных (компоненты)",
+            "Proxy for metadata (components)"
         ),
         .settingsProxyHint: (
-            "Прокси используется браузерным движком Solver. "
-                + "Если включить метаданные, через него также пойдут запросы к TMDb "
-                + "и загрузка постеров Jellyfin и Radarr — это расходует трафик прокси. "
-                + "После изменения перезапустятся затронутые компоненты.",
-            "The proxy is used by the solver browser engine. "
-                + "When metadata is enabled, TMDb requests and poster downloads for "
-                + "Jellyfin and Radarr also go through it, consuming proxy traffic. "
+            "Прокси используется браузерным движком Solver. Отметьте компоненты, "
+                + "которым нужен доступ к TMDb и TVDB через этот прокси: их запросы "
+                + "метаданных и загрузка постеров пойдут через него и расходуют трафик. "
+                + "Локальные адреса (loopback и домашняя сеть) исключены из прокси. "
+                + "После изменения затронутые компоненты перезапускаются.",
+            "The proxy is used by the solver browser engine. Select the components "
+                + "that need TMDb and TVDB access through it: their metadata requests "
+                + "and poster downloads go through the proxy and consume its traffic. "
+                + "Local addresses (loopback and the home network) bypass the proxy. "
                 + "Affected components restart after a change."
         ),
         .settingsBrowser: ("Браузер для веб-интерфейсов", "Browser for web interfaces"),

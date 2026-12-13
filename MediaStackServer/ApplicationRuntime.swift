@@ -126,8 +126,9 @@ final class ApplicationRuntime {
                 componentEnvironment[solverID] = solverEnvironment
             }
             if !metadataEnvironment.isEmpty {
-                componentEnvironment[ComponentID("jellyfin")] = metadataEnvironment
-                componentEnvironment[ComponentID("radarr")] = metadataEnvironment
+                for component in settings.proxy.metadataComponents {
+                    componentEnvironment[ComponentID(component)] = metadataEnvironment
+                }
             }
             componentEnvironment[ComponentID("seerr")] = Self.seerrEnvironment(
                 for: settings
@@ -408,13 +409,31 @@ final class ApplicationRuntime {
     }
 
     private func metadataProxyEnvironment(
-        for settings: AppSettings
+        for settings: AppSettings,
+        component: String,
+        password: String?
+    ) -> [String: String] {
+        guard settings.proxy.metadataComponents.contains(component) else {
+            return [:]
+        }
+        return MetadataProxyEnvironment.make(
+            proxy: settings.proxy,
+            password: password
+        )
+    }
+
+    /// The environment as it stands after the settings (and the Keychain
+    /// secret) have already been written.
+    private func currentMetadataProxyEnvironment(
+        for settings: AppSettings,
+        component: String
     ) -> [String: String] {
         let password = try? secrets.secret(
             for: ProvisioningSecretKey.solverProxyPassword
         )
-        return MetadataProxyEnvironment.make(
-            proxy: settings.proxy,
+        return metadataProxyEnvironment(
+            for: settings,
+            component: component,
             password: password
         )
     }
@@ -609,8 +628,17 @@ final class ApplicationRuntime {
         let previousPassword = try? secrets.secret(
             for: ProvisioningSecretKey.solverProxyPassword
         )
-        let previousMetadataEnvironment = metadataProxyEnvironment(
-            for: previousSettings
+        let previousMetadataEnvironments = Dictionary(
+            uniqueKeysWithValues: ProxySettings.metadataComponentIDs.map { component in
+                (
+                    component,
+                    metadataProxyEnvironment(
+                        for: previousSettings,
+                        component: component,
+                        password: previousPassword
+                    )
+                )
+            }
         )
         let networkChanged = newSettings.network != previousSettings.network
         let proxyParametersChanged =
@@ -700,19 +728,22 @@ final class ApplicationRuntime {
             )
         }
 
-        let newMetadataEnvironment = metadataProxyEnvironment(for: newSettings)
-        if newMetadataEnvironment != previousMetadataEnvironment {
-            for component in ["jellyfin", "radarr"] {
-                let id = ComponentID(component)
-                await supervisor.updateComponentEnvironment(
-                    newMetadataEnvironment,
-                    for: id
-                )
-                guard await supervisor.status(for: id).state.isRunning else {
-                    continue
-                }
-                try await supervisor.restart(id)
+        for component in ProxySettings.metadataComponentIDs {
+            let id = ComponentID(component)
+            let previousEnvironment = previousMetadataEnvironments[component] ?? [:]
+            let newEnvironment = currentMetadataProxyEnvironment(
+                for: newSettings,
+                component: component
+            )
+            guard newEnvironment != previousEnvironment else { continue }
+            await supervisor.updateComponentEnvironment(
+                newEnvironment,
+                for: id
+            )
+            guard await supervisor.status(for: id).state.isRunning else {
+                continue
             }
+            try await supervisor.restart(id)
         }
 
         guard proxyParametersChanged else { return }

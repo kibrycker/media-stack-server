@@ -1,3 +1,4 @@
+import Darwin
 import Foundation
 
 /// Builds the environment consumed by Byparr's pydantic settings. The values are
@@ -22,24 +23,85 @@ enum SolverProxyEnvironment {
     }
 }
 
-/// Standard proxy variables understood by the .NET components (Jellyfin and
-/// Radarr). Unlike the solver variables, these are only built when the user
-/// explicitly allowed metadata requests through the proxy.
+/// Standard proxy variables understood by the .NET components (Jellyfin,
+/// Radarr and Sonarr). Unlike the solver variables, these are only built when
+/// the user explicitly selected a component for metadata through the proxy.
 enum MetadataProxyEnvironment {
     static func make(
         proxy: ProxySettings,
         password: String?
     ) -> [String: String] {
-        guard proxy.enabled, proxy.useForMetadata else { return [:] }
+        guard proxy.enabled, !proxy.metadataComponents.isEmpty else { return [:] }
         guard let address = authenticatedAddress(proxy: proxy, password: password) else {
             return [:]
         }
+        let bypass = bypassList()
         return [
             "HTTPS_PROXY": address,
             "HTTP_PROXY": address,
             "ALL_PROXY": address,
-            "NO_PROXY": "127.0.0.1,localhost,::1",
+            "NO_PROXY": bypass,
+            // Node-based tools read the lowercase spelling; the .NET
+            // components accept both, so one list serves every runtime.
+            "no_proxy": bypass,
         ]
+    }
+
+    /// Hosts that must never go through the proxy: loopback, link-local and
+    /// the private ranges, plus every address of the local interfaces so that
+    /// component-to-component calls over the LAN stay direct even when a
+    /// runtime ignores CIDR entries in `NO_PROXY`.
+    static func bypassList() -> String {
+        var hosts: [String] = [
+            "127.0.0.1",
+            "localhost",
+            "::1",
+            "10.0.0.0/8",
+            "172.16.0.0/12",
+            "192.168.0.0/16",
+            "169.254.0.0/16",
+        ]
+        hosts.append(contentsOf: localInterfaceAddresses())
+        var seen = Set<String>()
+        let unique = hosts.filter { seen.insert($0).inserted }
+        return unique.joined(separator: ",")
+    }
+
+    /// IPv4/IPv6 addresses currently assigned to this machine.
+    private static func localInterfaceAddresses() -> [String] {
+        var addresses: [String] = []
+        var ifaddrs: UnsafeMutablePointer<ifaddrs>?
+        guard getifaddrs(&ifaddrs) == 0, let first = ifaddrs else { return [] }
+        defer { freeifaddrs(ifaddrs) }
+        for pointer in sequence(first: first, next: { $0.pointee.ifa_next }) {
+            let info = pointer.pointee
+            guard let sa = info.ifa_addr, sa.pointee.sa_family == UInt8(AF_INET)
+                || sa.pointee.sa_family == UInt8(AF_INET6) else {
+                continue
+            }
+            var hostname = [CChar](repeating: 0, count: Int(NI_MAXHOST))
+            guard getnameinfo(
+                sa,
+                socklen_t(sa.pointee.sa_len),
+                &hostname,
+                socklen_t(hostname.count),
+                nil,
+                0,
+                NI_NUMERICHOST
+            ) == 0 else {
+                continue
+            }
+            let host = String(
+                decoding: hostname.prefix(while: { $0 != 0 }).map {
+                    UInt8(bitPattern: $0)
+                },
+                as: UTF8.self
+            )
+            // The wildcard bind address is not a destination.
+            if host == "0.0.0.0" || host == "::" { continue }
+            addresses.append(host)
+        }
+        return addresses
     }
 
     /// Injects the credentials into the configured address. `URLComponents`

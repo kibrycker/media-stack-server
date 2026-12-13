@@ -11,6 +11,9 @@ struct HealthCheck: Codable, Sendable, Equatable {
     var kind: Kind
     var path: String?
     var expectedStatus: Int
+    /// Additional statuses that still count as ready. Used where the health
+    /// endpoint answers with an auth challenge once the component is secured.
+    var acceptStatuses: [Int]
     var timeoutSeconds: Double
     var intervalSeconds: Double
     var arguments: [String]
@@ -20,6 +23,7 @@ struct HealthCheck: Codable, Sendable, Equatable {
         kind: Kind = .http,
         path: String? = nil,
         expectedStatus: Int = 200,
+        acceptStatuses: [Int] = [],
         timeoutSeconds: Double = 60,
         intervalSeconds: Double = 2,
         arguments: [String] = [],
@@ -28,6 +32,7 @@ struct HealthCheck: Codable, Sendable, Equatable {
         self.kind = kind
         self.path = path
         self.expectedStatus = expectedStatus
+        self.acceptStatuses = acceptStatuses
         self.timeoutSeconds = timeoutSeconds
         self.intervalSeconds = intervalSeconds
         self.arguments = arguments
@@ -39,6 +44,7 @@ struct HealthCheck: Codable, Sendable, Equatable {
         kind = try container.decodeIfPresent(Kind.self, forKey: .kind) ?? .http
         path = try container.decodeIfPresent(String.self, forKey: .path)
         expectedStatus = try container.decodeIfPresent(Int.self, forKey: .expectedStatus) ?? 200
+        acceptStatuses = try container.decodeIfPresent([Int].self, forKey: .acceptStatuses) ?? []
         timeoutSeconds = try container.decodeIfPresent(Double.self, forKey: .timeoutSeconds) ?? 60
         intervalSeconds = try container.decodeIfPresent(Double.self, forKey: .intervalSeconds) ?? 2
         arguments = try container.decodeIfPresent([String].self, forKey: .arguments) ?? []
@@ -46,6 +52,11 @@ struct HealthCheck: Codable, Sendable, Equatable {
             String.self,
             forKey: .expectedOutputPrefix
         )
+    }
+
+    /// Every status that marks the component ready.
+    var acceptedStatuses: [Int] {
+        [expectedStatus] + acceptStatuses
     }
 }
 

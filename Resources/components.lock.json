@@ -223,6 +223,7 @@
         "kind": "http",
         "path": "/",
         "expectedStatus": 200,
+        "acceptStatuses": [401],
         "timeoutSeconds": 180,
         "intervalSeconds": 2
       },
