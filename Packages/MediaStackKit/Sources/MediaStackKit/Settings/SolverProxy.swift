@@ -35,7 +35,7 @@ enum MetadataProxyEnvironment {
         guard let address = authenticatedAddress(proxy: proxy, password: password) else {
             return [:]
         }
-        let bypass = bypassList()
+        let bypass = bypassList(extra: proxy.bypassHosts)
         return [
             "HTTPS_PROXY": address,
             "HTTP_PROXY": address,
@@ -50,8 +50,9 @@ enum MetadataProxyEnvironment {
     /// Hosts that must never go through the proxy: loopback, link-local and
     /// the private ranges, plus every address of the local interfaces so that
     /// component-to-component calls over the LAN stay direct even when a
-    /// runtime ignores CIDR entries in `NO_PROXY`.
-    static func bypassList() -> String {
+    /// runtime ignores CIDR entries in `NO_PROXY`. `extra` appends the
+    /// user's own entries from `proxy.bypassHosts`.
+    static func bypassList(extra: String = "") -> String {
         var hosts: [String] = [
             "127.0.0.1",
             "localhost",
@@ -62,9 +63,17 @@ enum MetadataProxyEnvironment {
             "169.254.0.0/16",
         ]
         hosts.append(contentsOf: localInterfaceAddresses())
+        hosts.append(contentsOf: parseExtraBypass(extra))
         var seen = Set<String>()
         let unique = hosts.filter { seen.insert($0).inserted }
         return unique.joined(separator: ",")
+    }
+
+    /// Splits the user's free-form list on commas, semicolons and whitespace.
+    static func parseExtraBypass(_ raw: String) -> [String] {
+        raw.split { $0 == "," || $0 == ";" || $0.isWhitespace }
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
     }
 
     /// IPv4/IPv6 addresses currently assigned to this machine.

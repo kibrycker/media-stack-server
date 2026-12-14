@@ -143,6 +143,49 @@ final class SettingsTests: XCTestCase {
         XCTAssertTrue(issues.contains { $0.field == "proxy.metadataComponents" })
     }
 
+    func testExtraBypassHostsAppendedToGeneratedList() {
+        let base = MetadataProxyEnvironment.bypassList()
+        XCTAssertTrue(base.contains("127.0.0.1"))
+        XCTAssertFalse(base.contains("media.example"))
+
+        let combined = MetadataProxyEnvironment.bypassList(
+            extra: "media.example, 10.1.0.0/24 ; nas.local"
+        )
+        XCTAssertTrue(combined.hasPrefix(base))
+        XCTAssertTrue(combined.contains("media.example"))
+        XCTAssertTrue(combined.contains("10.1.0.0/24"))
+        XCTAssertTrue(combined.contains("nas.local"))
+        // The generated entries are never lost or duplicated.
+        XCTAssertEqual(
+            MetadataProxyEnvironment.bypassList(extra: "localhost"),
+            base,
+            "a duplicate of a generated entry must be dropped"
+        )
+    }
+
+    func testMetadataEnvironmentIncludesExtraBypassHosts() {
+        let env = MetadataProxyEnvironment.make(
+            proxy: ProxySettings(
+                enabled: true,
+                server: "http://proxy.example:8080",
+                metadataComponents: ["jellyfin"],
+                bypassHosts: "nas.local"
+            ),
+            password: "secret"
+        )
+        XCTAssertEqual(env["NO_PROXY"], env["no_proxy"])
+        XCTAssertTrue(env["NO_PROXY"]?.contains("nas.local") == true)
+    }
+
+    func testParseExtraBypassSplitsOnSeparators() {
+        XCTAssertEqual(
+            MetadataProxyEnvironment.parseExtraBypass("a.example, b.example;c.example d.example"),
+            ["a.example", "b.example", "c.example", "d.example"]
+        )
+        XCTAssertEqual(MetadataProxyEnvironment.parseExtraBypass("  , ; "), [])
+        XCTAssertEqual(MetadataProxyEnvironment.parseExtraBypass(""), [])
+    }
+
     func testSaveAndLoadRoundTrip() throws {
         var settings = AppSettings.defaults()
         settings.downloadDirectory = "/Users/test/Downloads"
@@ -460,6 +503,29 @@ final class SettingsTests: XCTestCase {
         try JSONSerialization.data(withJSONObject: notOptedIn).write(to: store.fileURL)
         let loadedPlain = try store.load()
         XCTAssertTrue(loadedPlain.proxy.metadataComponents.isEmpty)
+    }
+
+    func testMigrationV7AddsBypassHostsAndKeepsSelection() throws {
+        var v7 = makeSettingsFile(version: 7, level: "warning")
+        v7["proxy"] = [
+            "enabled": true,
+            "server": "http://proxy.example:8080",
+            "username": "user",
+            "metadataComponents": ["jellyfin", "sonarr"],
+        ]
+        try JSONSerialization.data(withJSONObject: v7).write(to: store.fileURL)
+
+        let loaded = try store.load()
+        XCTAssertEqual(loaded.schemaVersion, AppSettings.currentSchemaVersion)
+        XCTAssertEqual(loaded.proxy.metadataComponents, ["jellyfin", "sonarr"])
+        XCTAssertEqual(loaded.proxy.bypassHosts, "")
+
+        // The field round-trips through a save.
+        var editable = loaded
+        editable.proxy.bypassHosts = "nas.local"
+        try store.save(editable)
+        let reloaded = try store.load()
+        XCTAssertEqual(reloaded.proxy.bypassHosts, "nas.local")
     }
 
     func testValidatePathsRejectsMissingDirectoryWhenCreationDisabled() {

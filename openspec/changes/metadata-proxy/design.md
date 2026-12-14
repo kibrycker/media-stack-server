@@ -42,13 +42,15 @@ struct ProxySettings: Codable, Sendable, Equatable {
     var server: String
     var username: String
     var metadataComponents: [String]   // новое, по умолчанию []
+    var bypassHosts: String            // новое, по умолчанию ""
 }
 ```
 
-`AppSettings.currentSchemaVersion` повышается до 7. Миграция v6 → v7 заменяет
+`AppSettings.currentSchemaVersion` повышается до 8. Миграция v6 → v7 заменяет
 `useForMetadata` на `metadataComponents`: включённый переключатель превращается в полный
 набор `["jellyfin", "radarr", "sonarr"]` (выбор пользователя сохраняется), выключенный — в
-пустой массив. Старый ключ из файла удаляется. Пароль в модели отсутствует, как и раньше.
+пустой массив. Миграция v7 → v8 добавляет `proxy.bypassHosts` пустой строкой. Старые ключи
+из файла удаляются. Пароль в модели отсутствует, как и раньше.
 
 Валидация `proxy.validate()` отклоняет неизвестные идентификаторы в
 `proxy.metadataComponents`.
@@ -60,7 +62,8 @@ struct ProxySettings: Codable, Sendable, Equatable {
 ```swift
 enum MetadataProxyEnvironment {
     static func make(proxy: ProxySettings, password: String?) -> [String: String]
-    static func bypassList() -> String
+    static func bypassList(extra: String = "") -> String
+    static func parseExtraBypass(_ raw: String) -> [String]
 }
 ```
 
@@ -74,7 +77,11 @@ enum MetadataProxyEnvironment {
    всех адресов локальных интерфейсов, полученных через `getifaddrs`, — это гарантирует,
    что запросы компонентов друг к другу и в домашнюю сеть идут напрямую, даже если
    рантайм не понимает CIDR-записи.
-5. Значения не логируются; диагностика маскирует пароль существующим механизмом.
+5. `proxy.bypassHosts` разбирается `parseExtraBypass` по запятым, точкам с запятой и
+   пробелам и дописывается после стандартного набора с дедупликацией: пользователь может
+   добавить свой хост, домен или подсеть (например `nas.local` или `10.1.0.0/24`),
+   которые иначе прошли бы через прокси.
+6. Значения не логируются; диагностика маскирует пароль существующим механизмом.
 
 ### Применение к процессам
 

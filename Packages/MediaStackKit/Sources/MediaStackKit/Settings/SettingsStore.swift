@@ -87,6 +87,24 @@ enum SettingsMigrations {
                 ]
             }
         },
+        SettingsMigration(fromVersion: 7) { object in
+            // v8 adds a user-editable list of extra hosts that bypass the
+            // proxy. Empty keeps the generated loopback/private list alone.
+            if var proxy = object["proxy"] as? [String: Any] {
+                if proxy["bypassHosts"] == nil {
+                    proxy["bypassHosts"] = ""
+                }
+                object["proxy"] = proxy
+            } else {
+                object["proxy"] = [
+                    "enabled": false,
+                    "server": "",
+                    "username": "",
+                    "metadataComponents": [String](),
+                    "bypassHosts": "",
+                ]
+            }
+        },
     ]
     }
 }

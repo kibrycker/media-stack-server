@@ -23,9 +23,12 @@ DNS (`api.themoviedb.org` и `image.tmdb.org` резолвятся в `127.0.0.1
   настройку прокси, Prowlarr, Transmission и Bazarr прокси не получают.
 - Изменение набора отмеченных компонентов перезапускает только те процессы, чьё
   окружение изменилось; Solver перезапускается лишь при изменении общих параметров прокси.
-- Схема настроек повышается до версии 7; миграция v6 → v7 заменяет прежний единый
+- Схема настроек повышается до версии 8; миграция v6 → v7 заменяет прежний единый
   переключатель `useForMetadata` на список `metadataComponents` (включённый переключатель
-  превращается в полный набор Jellyfin + Radarr + Sonarr, сохраняя выбор пользователя).
+  превращается в полный набор Jellyfin + Radarr + Sonarr, сохраняя выбор пользователя),
+  миграция v7 → v8 добавляет поле `proxy.bypassHosts` — редактируемый список своих
+  хостов, доменов и подсетей, которые идут мимо прокси после стандартного набора
+  (loopback, приватные диапазоны, адреса интерфейсов).
 - **BREAKING**: нет.
 
 ## Capabilities
@@ -44,12 +47,12 @@ DNS (`api.themoviedb.org` и `image.tmdb.org` резолвятся в `127.0.0.1
 ## Impact
 
 - **Код**: `Settings/AppSettings.swift` и `SettingsStore.swift` (поле
-  `metadataComponents`, валидация и миграция v7), `Settings/SolverProxy.swift`
-  (построитель окружения и `NO_PROXY`), `ApplicationRuntime.swift` (окружение
-  отмеченных компонентов и покомпонентный перезапуск), `Views/SettingsView.swift`,
-  `Localization.swift`.
-- **Данные**: `settings.json` получает `proxy.metadataComponents`; пароль остаётся в
-  Keychain.
+  `metadataComponents`, поле `bypassHosts`, валидация и миграции v7/v8),
+  `Settings/SolverProxy.swift` (построитель окружения, `bypassList(extra:)` и `NO_PROXY`),
+  `ApplicationRuntime.swift` (окружение отмеченных компонентов и покомпонентный перезапуск),
+  `Views/SettingsView.swift`, `Localization.swift`.
+- **Данные**: `settings.json` получает `proxy.metadataComponents` и `proxy.bypassHosts`;
+  пароль остаётся в Keychain.
 - **Зависимости**: только системный .NET-рантайм компонентов. Docker, Homebrew и сторонние
   рантаймы не используются; прокси — существующая внешняя служба пользователя.
 - **Трафик**: метаданные и постеры отмеченных компонентов идут через прокси и расходуют

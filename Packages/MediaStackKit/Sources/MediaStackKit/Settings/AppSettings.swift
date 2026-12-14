@@ -92,17 +92,22 @@ struct ProxySettings: Codable, Sendable, Equatable {
     /// Selected components (a subset of `metadataComponentIDs`) that reach
     /// TMDb/TVDB through the proxy.
     var metadataComponents: [String]
+    /// Extra comma-separated hosts, domains or CIDR ranges that must bypass
+    /// the proxy, appended to the standard local/private list.
+    var bypassHosts: String
 
     init(
         enabled: Bool = false,
         server: String = "",
         username: String = "",
-        metadataComponents: [String] = []
+        metadataComponents: [String] = [],
+        bypassHosts: String = ""
     ) {
         self.enabled = enabled
         self.server = server
         self.username = username
         self.metadataComponents = metadataComponents
+        self.bypassHosts = bypassHosts
     }
 
     /// Returns the normalized issues for the proxy fields. `AppSettings.validate`
@@ -217,7 +222,7 @@ struct BrowserSettings: Codable, Sendable, Equatable {
 
 /// Persisted application settings. Secrets never live here; they are stored in Keychain.
 struct AppSettings: Codable, Sendable, Equatable {
-    static let currentSchemaVersion = 7
+    static let currentSchemaVersion = 8
 
     var schemaVersion: Int
     var mediaDirectories: [String]

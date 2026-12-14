@@ -283,6 +283,16 @@ struct SettingsView: View {
                 .disabled(!model.settingsDraft.proxy.enabled)
             }
 
+            LabeledContent(model.localization[.settingsProxyBypass]) {
+                TextField(
+                    "host, 10.1.0.0/24",
+                    text: $model.settingsDraft.proxy.bypassHosts
+                )
+                .textFieldStyle(.roundedBorder)
+                .frame(maxWidth: 260)
+                .disabled(!model.settingsDraft.proxy.enabled)
+            }
+
             Text(model.localization[.settingsProxyHint])
                 .font(.caption)
                 .foregroundStyle(.secondary)

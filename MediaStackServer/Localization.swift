@@ -111,6 +111,7 @@ enum L10nKey: String, CaseIterable {
     case settingsProxyRemovePassword
     case settingsProxyClearPending
     case settingsProxyMetadata
+    case settingsProxyBypass
     case settingsProxyHint
     case settingsBrowser
     case settingsBrowserDefault
@@ -397,16 +398,22 @@ final class Localization {
             "Прокси для метаданных (компоненты)",
             "Proxy for metadata (components)"
         ),
+        .settingsProxyBypass: (
+            "Обход прокси: свои адреса",
+            "Bypass the proxy: extra hosts"
+        ),
         .settingsProxyHint: (
             "Прокси используется браузерным движком Solver. Отметьте компоненты, "
                 + "которым нужен доступ к TMDb и TVDB через этот прокси: их запросы "
                 + "метаданных и загрузка постеров пойдут через него и расходуют трафик. "
-                + "Локальные адреса (loopback и домашняя сеть) исключены из прокси. "
+                + "Локальные адреса (loopback и домашняя сеть) исключены из прокси; "
+                + "дополнительные хосты и подсети можно указать в поле «Обход прокси». "
                 + "После изменения затронутые компоненты перезапускаются.",
             "The proxy is used by the solver browser engine. Select the components "
                 + "that need TMDb and TVDB access through it: their metadata requests "
                 + "and poster downloads go through the proxy and consume its traffic. "
-                + "Local addresses (loopback and the home network) bypass the proxy. "
+                + "Local addresses (loopback and the home network) bypass the proxy; "
+                + "extra hosts and subnets can be added in the bypass field. "
                 + "Affected components restart after a change."
         ),
         .settingsBrowser: ("Браузер для веб-интерфейсов", "Browser for web interfaces"),
