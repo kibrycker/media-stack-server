@@ -242,9 +242,26 @@ struct IntegrationInspector: Sendable {
         guard let key = try preparation.secrets.value(
             ProvisioningSecretKey.jellyfinAPIKey
         ) else {
+            // The key is recreated from the admin password, so say which of the
+            // two is missing: "key absent" alone hides the real blocker.
+            let storedPassword = (try? preparation.secrets.value(
+                ProvisioningSecretKey.jellyfinAdminPassword
+            )) ?? nil
+            guard storedPassword != nil else {
+                return .broken(MSLocalization.text(
+                    "API-ключ Jellyfin отсутствует, и пароль администратора не найден "
+                        + "в Keychain — приложение не может создать ключ. Пароль "
+                        + "задавался при первичной настройке; без него восстановите "
+                        + "доступ к Jellyfin и нажмите «Починить».",
+                    "The Jellyfin API key is missing and the admin password is not in "
+                        + "the Keychain, so the app cannot create a key. The password "
+                        + "was set during first-run setup; restore Jellyfin access and "
+                        + "use Repair."
+                ))
+            }
             return .broken(MSLocalization.text(
-                "API-ключ Jellyfin отсутствует",
-                "Jellyfin API key is missing"
+                "API-ключ Jellyfin отсутствует — нажмите «Починить», чтобы создать ключ",
+                "Jellyfin API key is missing — use Repair to create it"
             ))
         }
         let client = JellyfinClient(port: preparation.port(for: ComponentID("jellyfin")))

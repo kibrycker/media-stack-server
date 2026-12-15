@@ -106,6 +106,14 @@ private struct IntegrationRow: View {
                         .foregroundStyle(.secondary)
                         .textSelection(.enabled)
                 }
+                // The engine's verdict for the last repair attempt: why pressing
+                // Repair did not change anything.
+                if let note = model.repairNotes[check.link.id] {
+                    ProvisioningOutcomeLine(
+                        outcome: note,
+                        localization: model.localization
+                    )
+                }
             }
             Spacer()
             VStack(alignment: .trailing, spacing: 6) {

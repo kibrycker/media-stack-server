@@ -121,6 +121,37 @@ final class JellyfinLibraryTests: XCTestCase {
         }
     }
 
+    func testCheckSaysRepairCanRecreateTheKeyWhenThePasswordIsKnown() async throws {
+        let state = await checkState(
+            libraries: [],
+            secrets: InMemorySecretStore(values: [
+                ProvisioningSecretKey.jellyfinAdminPassword: "admin-password",
+            ])
+        )
+        guard case let .broken(message) = state else {
+            return XCTFail("Expected broken, got \(state)")
+        }
+        XCTAssertTrue(
+            message.contains("Починить"),
+            "the message must point at the repair action, got: \(message)"
+        )
+        XCTAssertFalse(
+            message.contains("не найден"),
+            "with the password present the key is recreatable, got: \(message)"
+        )
+    }
+
+    func testCheckNamesTheMissingAdminPasswordWhenTheKeyCannotBeRecreated() async throws {
+        let state = await checkState(libraries: [], secrets: InMemorySecretStore())
+        guard case let .broken(message) = state else {
+            return XCTFail("Expected broken, got \(state)")
+        }
+        XCTAssertTrue(
+            message.contains("пароль администратора"),
+            "the message must name the real blocker, got: \(message)"
+        )
+    }
+
     // MARK: - Repair
 
     func testRepairCreatesNothingForFoldersAlreadyIndexed() async throws {
@@ -177,7 +208,8 @@ final class JellyfinLibraryTests: XCTestCase {
 
     /// Runs the `jellyfin.libraries` check against a stub Jellyfin.
     private func checkState(
-        libraries: [[String: Any]]
+        libraries: [[String: Any]],
+        secrets: InMemorySecretStore? = nil
     ) async -> IntegrationState {
         do {
             let body = Self.json(libraries)
@@ -193,7 +225,7 @@ final class JellyfinLibraryTests: XCTestCase {
             let port = try server.start()
             let preparation = try makePreparation(
                 port: port,
-                secrets: makeSecrets()
+                secrets: secrets ?? makeSecrets()
             )
             let link = try XCTUnwrap(
                 IntegrationMap().link(id: "jellyfin.libraries")

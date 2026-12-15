@@ -70,6 +70,10 @@ final class AppModel {
     private(set) var isStartingAll = false
     private(set) var isCheckingIntegrations = false
     private(set) var lastOutcomes: [ComponentID: ProvisioningOutcome] = [:]
+    /// Why the last repair of a link did not help, keyed by link id. Without it
+    /// a failed repair looked exactly like a no-op: the row re-checked and
+    /// repeated the original symptom while the engine's reason was dropped.
+    private(set) var repairNotes: [String: ProvisioningOutcome] = [:]
 
     var sidebarSelection: SidebarItem = .overview
     var notice: Notice?
@@ -568,8 +572,10 @@ final class AppModel {
         guard !isCheckingIntegrations else { return }
         isCheckingIntegrations = true
         defer { isCheckingIntegrations = false }
-        _ = await runtime.repairAllProvisioning()
+        let outcomes = await runtime.repairAllProvisioning()
+        noteRepair(outcomes: outcomes, links: integrations.map(\.link))
         integrations = await runtime.integrationChecks()
+        dropRepairNotesForHealthyLinks()
         await refreshStatuses()
     }
 
@@ -577,9 +583,46 @@ final class AppModel {
         guard !isCheckingIntegrations else { return }
         isCheckingIntegrations = true
         defer { isCheckingIntegrations = false }
-        _ = await runtime.repair(links: [check.link])
+        let outcomes = await runtime.repair(links: [check.link])
+        noteRepair(outcomes: outcomes, links: [check.link])
         integrations = await runtime.integrationChecks()
+        dropRepairNotesForHealthyLinks()
         await refreshStatuses()
+    }
+
+    /// Keeps the engine's own verdict next to the link it belongs to.
+    ///
+    /// An empty outcome list means the provisioning engine is not available
+    /// (the catalog failed to load), which the runtime otherwise reports by
+    /// returning silently — the user would press Repair and see nothing.
+    private func noteRepair(
+        outcomes: [ComponentID: ProvisioningOutcome],
+        links: [IntegrationLink]
+    ) {
+        if outcomes.isEmpty {
+            for link in links {
+                repairNotes[link.id] = .failed(
+                    step: "repair",
+                    message: localization[.repairUnavailable]
+                )
+            }
+            return
+        }
+        for link in links {
+            guard let outcome = outcomes[link.owner] else { continue }
+            switch outcome {
+            case .completed:
+                repairNotes[link.id] = nil
+            case .skipped, .failed:
+                repairNotes[link.id] = outcome
+            }
+        }
+    }
+
+    private func dropRepairNotesForHealthyLinks() {
+        for check in integrations where check.state == .ok {
+            repairNotes[check.link.id] = nil
+        }
     }
 
     // MARK: - Logs

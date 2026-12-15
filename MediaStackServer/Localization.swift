@@ -140,6 +140,7 @@ enum L10nKey: String, CaseIterable {
     case integrationsUnknown
     case integrationsEmpty
     case integrationsSolverManual
+    case repairUnavailable
 
     case updatesTitle
     case updatesApp
@@ -469,6 +470,10 @@ final class Localization {
         .integrationsBroken: ("Разрыв", "Broken"),
         .integrationsUnknown: ("Нет данных", "Unknown"),
         .integrationsEmpty: ("Связи ещё не проверены", "Connections have not been checked yet"),
+        .repairUnavailable: (
+            "Починка недоступна: настройка компонентов не загружена, перезапустите приложение",
+            "Repair unavailable: component configuration is not loaded, restart the app"
+        ),
         .integrationsSolverManual: (
             "Если индексатор требует Cloudflare, решатель можно пройти вручную.",
             "If an indexer requires Cloudflare, the challenge can be solved manually."
