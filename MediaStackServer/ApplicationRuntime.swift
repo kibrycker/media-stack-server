@@ -619,7 +619,8 @@ final class ApplicationRuntime {
     func apply(
         settings newSettings: AppSettings,
         proxyPassword: String? = nil,
-        clearProxyPassword: Bool = false
+        clearProxyPassword: Bool = false,
+        jellyfinAdminPassword: String? = nil
     ) async throws {
         guard let settingsStore else {
             throw MediaStackError.permissionDenied(path: "settings.json")
@@ -665,6 +666,16 @@ final class ApplicationRuntime {
                     for: ProvisioningSecretKey.solverProxyPassword
                 )
             }
+            // A manually entered Jellyfin admin password lives in the Keychain
+            // like every other secret: it is what lets the app authenticate and
+            // recreate the API key when the stored password is gone (typically
+            // after app data was copied to another Mac).
+            if let jellyfinAdminPassword, !jellyfinAdminPassword.isEmpty {
+                try secrets.setSecret(
+                    jellyfinAdminPassword,
+                    for: ProvisioningSecretKey.jellyfinAdminPassword
+                )
+            }
             try settingsStore.save(newSettings)
         } catch {
             if proxyChanged {
@@ -690,6 +701,22 @@ final class ApplicationRuntime {
             }
         }
 
+        // The ledger records folder-dependent steps as completed, so a changed
+        // directory would otherwise never reach the components: Settings would
+        // show the new paths while Radarr, Sonarr and Jellyfin keep the old
+        // ones. Reset them here; the restart branch below runs them again via
+        // startAllAndProvision, everything else via the converge call after it.
+        let mediaDirectoriesChanged =
+            newSettings.mediaDirectories != previousSettings.mediaDirectories
+        let downloadDirectoryChanged =
+            newSettings.downloadDirectory != previousSettings.downloadDirectory
+        if mediaDirectoriesChanged || downloadDirectoryChanged {
+            await resetDirectoryDependentSteps(
+                media: mediaDirectoriesChanged,
+                downloads: downloadDirectoryChanged
+            )
+        }
+
         if requiresRestart, let catalog = configuredCatalog {
             await supervisor?.stopAll()
             supervisor = nil
@@ -697,6 +724,13 @@ final class ApplicationRuntime {
             _ = build(catalog: catalog, bundle: bundle)
             await startAllAndProvision()
             return
+        }
+
+        if mediaDirectoriesChanged || downloadDirectoryChanged {
+            await convergeDirectoryDependentSteps(
+                media: mediaDirectoriesChanged,
+                downloads: downloadDirectoryChanged
+            )
         }
 
         guard let supervisor else { return }
@@ -767,6 +801,57 @@ final class ApplicationRuntime {
             try? await supervisor.restart(solverID)
             throw SolverProxyError.applyFailed(error.localizedDescription)
         }
+    }
+
+    // MARK: - Directory changes
+
+    /// Steps that read the media and download folders from settings.
+    ///
+    /// The ledger records them as completed, so changing a folder in Settings
+    /// does nothing on its own: the components would keep the old paths while
+    /// the UI shows the new ones.
+    private static func directoryDependentSteps(
+        media: Bool,
+        downloads: Bool
+    ) -> [(id: ComponentID, steps: Set<String>)] {
+        var result: [(id: ComponentID, steps: Set<String>)] = []
+        if media {
+            result.append((ComponentID("jellyfin"), ["jellyfin.libraries"]))
+            result.append((ComponentID("radarr"), ["radarr.root-folder"]))
+            result.append((ComponentID("sonarr"), ["sonarr.root-folder"]))
+        }
+        if downloads {
+            result.append((ComponentID("transmission"), ["transmission.rpc"]))
+        }
+        return result
+    }
+
+    private func resetDirectoryDependentSteps(media: Bool, downloads: Bool) async {
+        guard let provisioning, let catalog = configuredCatalog else { return }
+        for entry in Self.directoryDependentSteps(media: media, downloads: downloads)
+        where catalog.contains(entry.id) {
+            await provisioning.resetSteps(entry.steps, for: entry.id)
+        }
+    }
+
+    /// Runs the reset steps immediately, so the new folders reach the
+    /// components without an app restart. A component that is not running keeps
+    /// its reset progress and converges on the next start.
+    private func convergeDirectoryDependentSteps(
+        media: Bool,
+        downloads: Bool
+    ) async {
+        guard let provisioning,
+              let supervisor,
+              let catalog = configuredCatalog else { return }
+        for entry in Self.directoryDependentSteps(media: media, downloads: downloads)
+        where catalog.contains(entry.id) {
+            let outcome = await provisioning.provision(entry.id) { candidate in
+                await supervisor.status(for: candidate).state.isRunning
+            }
+            lastOutcomes.merge([entry.id: outcome]) { _, new in new }
+        }
+        await refreshLANBindings()
     }
 
     private static func exposedComponents(_ settings: AppSettings) -> Set<String> {

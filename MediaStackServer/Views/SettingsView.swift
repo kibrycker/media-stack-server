@@ -370,6 +370,31 @@ struct SettingsView: View {
                     }
                 }
             }
+            LabeledContent(model.localization[.settingsJellyfinPassword]) {
+                HStack(spacing: 8) {
+                    SecureField(
+                        model.localization[.settingsJellyfinPasswordPlaceholder],
+                        text: $model.jellyfinAdminPasswordDraft
+                    )
+                    .textFieldStyle(.roundedBorder)
+                    .frame(width: 220)
+
+                    if model.hasJellyfinAdminPassword
+                        && model.jellyfinAdminPasswordDraft.isEmpty {
+                        Label(
+                            model.localization[.settingsJellyfinPasswordSaved],
+                            systemImage: "checkmark.circle.fill"
+                        )
+                        .font(.caption)
+                        .foregroundStyle(.green)
+                    }
+                }
+            }
+
+            Text(model.localization[.settingsJellyfinPasswordHint])
+                .font(.caption)
+                .foregroundStyle(.secondary)
+
             Text(model.localization[.settingsCredentialsHint])
                 .font(.caption)
                 .foregroundStyle(.secondary)

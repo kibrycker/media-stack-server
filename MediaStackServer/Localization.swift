@@ -96,6 +96,10 @@ enum L10nKey: String, CaseIterable {
     case settingsRemove
     case settingsCredentials
     case settingsCredentialsHint
+    case settingsJellyfinPassword
+    case settingsJellyfinPasswordPlaceholder
+    case settingsJellyfinPasswordSaved
+    case settingsJellyfinPasswordHint
     case settingsUsername
     case settingsShowPassword
     case settingsHidePassword
@@ -370,10 +374,24 @@ final class Localization {
         .settingsCredentialsHint: (
             "Пароли созданы автоматически и хранятся в связке ключей. "
                 + "Они нужны при входе в Jellyfin, Radarr, Sonarr, Prowlarr, "
-                + "Transmission или Bazarr. Пароль, заданный вручную, приложению не известен.",
+                + "Transmission или Bazarr. Пароль Jellyfin, заданный вручную, "
+                + "можно ввести в поле выше.",
             "Passwords were generated automatically and are stored in the Keychain. "
                 + "They are needed to sign in to Jellyfin, Radarr, Sonarr, Prowlarr, "
-                + "Transmission or Bazarr. A password you set yourself is unknown to the app."
+                + "Transmission or Bazarr. A Jellyfin password you set yourself can "
+                + "be entered in the field above."
+        ),
+        .settingsJellyfinPassword: ("Пароль администратора Jellyfin", "Jellyfin admin password"),
+        .settingsJellyfinPasswordPlaceholder: ("пароль от Jellyfin", "Jellyfin password"),
+        .settingsJellyfinPasswordSaved: ("Сохранён в Keychain", "Saved in Keychain"),
+        .settingsJellyfinPasswordHint: (
+            "Нужен, если пароля нет в связке ключей — например, данные Jellyfin "
+                + "перенесены с другого Mac. Введите пароль и нажмите «Сохранить»: "
+                + "приложение создаст API-ключ Jellyfin и сохранит пароль.",
+            "Needed when the password is missing from the Keychain — for example, "
+                + "Jellyfin data was copied from another Mac. Enter the password and "
+                + "press Save: the app will create the Jellyfin API key and store "
+                + "the password."
         ),
         .settingsUsername: ("Пользователь", "Username"),
         .settingsShowPassword: ("Показать пароль", "Show password"),

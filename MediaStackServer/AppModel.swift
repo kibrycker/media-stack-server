@@ -62,6 +62,10 @@ final class AppModel {
     /// `settingsDraft`; the runtime stores it in the Keychain.
     var proxyPasswordDraft = ""
     var clearProxyPassword = false
+    /// Manually entered Jellyfin admin password. It never becomes part of
+    /// `settingsDraft`; the runtime stores it in the Keychain, where the
+    /// provisioning steps look for it.
+    var jellyfinAdminPasswordDraft = ""
     private(set) var browserOptions: [BrowserOption] = []
     private(set) var settingsIssues: [SettingsIssue] = []
     private(set) var statuses: [ComponentID: ComponentStatus] = [:]
@@ -129,6 +133,10 @@ final class AppModel {
     }
 
     var runtime: ApplicationRuntime { ApplicationRuntime.shared }
+
+    var hasJellyfinAdminPassword: Bool {
+        runtime.webCredential(for: ComponentID("jellyfin")) != nil
+    }
 
     var hasSolverProxyPassword: Bool {
         runtime.hasSolverProxyPassword
@@ -446,20 +454,31 @@ final class AppModel {
         do {
             try settingsDraft.validatePaths()
             let previousLevel = runtime.settings.logging.level
+            let enteredAdminPassword = jellyfinAdminPasswordDraft
             try await runtime.apply(
                 settings: settingsDraft,
                 proxyPassword: proxyPasswordDraft.isEmpty ? nil : proxyPasswordDraft,
-                clearProxyPassword: clearProxyPassword
+                clearProxyPassword: clearProxyPassword,
+                jellyfinAdminPassword: enteredAdminPassword.isEmpty
+                    ? nil
+                    : enteredAdminPassword
             )
             settingsDraft = runtime.settings
             proxyPasswordDraft = ""
             clearProxyPassword = false
+            jellyfinAdminPasswordDraft = ""
             if runtime.settings.logging.level != previousLevel {
                 applyLogLevelFilter(runtime.settings.logging.level)
             }
             refreshSettingsIssues()
             notice = Notice(kind: .success, text: localization[.actionSave])
             await refreshStatuses()
+            if !enteredAdminPassword.isEmpty {
+                // The password only helps once the API key follows it, so repair
+                // Jellyfin right away instead of leaving a link that just became
+                // repairable broken until the user notices the Repair button.
+                await repairJellyfinAfterPassword()
+            }
         } catch let error as SolverProxyError {
             // The runtime rolled the proxy back, so show the applied values.
             settingsDraft = runtime.settings
@@ -623,6 +642,21 @@ final class AppModel {
         for check in integrations where check.state == .ok {
             repairNotes[check.link.id] = nil
         }
+    }
+
+    /// Repairs every Jellyfin-owned link after a manually entered admin
+    /// password was stored: that password is exactly what the missing API key
+    /// needs, and the user should not have to discover the Repair button for a
+    /// link that only just became repairable.
+    private func repairJellyfinAfterPassword() async {
+        let jellyfin = ComponentID("jellyfin")
+        let links = IntegrationMap().links.filter { $0.owner == jellyfin }
+        guard !links.isEmpty else { return }
+        let outcomes = await runtime.repair(links: links)
+        noteRepair(outcomes: outcomes, links: links)
+        integrations = await runtime.integrationChecks()
+        dropRepairNotesForHealthyLinks()
+        await refreshStatuses()
     }
 
     // MARK: - Logs

@@ -250,13 +250,13 @@ struct IntegrationInspector: Sendable {
             guard storedPassword != nil else {
                 return .broken(MSLocalization.text(
                     "API-ключ Jellyfin отсутствует, и пароль администратора не найден "
-                        + "в Keychain — приложение не может создать ключ. Пароль "
-                        + "задавался при первичной настройке; без него восстановите "
-                        + "доступ к Jellyfin и нажмите «Починить».",
+                        + "в Keychain — приложение не может создать ключ. Введите пароль "
+                        + "администратора Jellyfin в настройках («Доступ к веб-интерфейсам») "
+                        + "и сохраните: ключ будет создан автоматически.",
                     "The Jellyfin API key is missing and the admin password is not in "
-                        + "the Keychain, so the app cannot create a key. The password "
-                        + "was set during first-run setup; restore Jellyfin access and "
-                        + "use Repair."
+                        + "the Keychain, so the app cannot create a key. Enter the "
+                        + "Jellyfin admin password in Settings (Web interface access) "
+                        + "and save — the key will be created automatically."
                 ))
             }
             return .broken(MSLocalization.text(
