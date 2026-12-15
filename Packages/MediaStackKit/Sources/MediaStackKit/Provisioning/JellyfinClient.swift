@@ -204,8 +204,9 @@ struct JellyfinClient: Sendable {
         return try result.json().arrayValue ?? []
     }
 
-    /// Adds a library unless its name already exists. Repeating the call with
-    /// the same name is a no-op on the server side as well.
+    /// Adds a library unless its name already exists or one of the requested
+    /// paths is already indexed by an existing library. Repeating the call is a
+    /// no-op on the server side as well.
     @discardableResult
     func ensureLibrary(
         name: String,
@@ -215,6 +216,14 @@ struct JellyfinClient: Sendable {
     ) async throws -> Bool {
         let existing = try await libraries(apiKey: apiKey)
         if existing.contains(where: { $0["Name"]?.stringValue == name }) {
+            return false
+        }
+        let locations = existing.flatMap(\.libraryLocations)
+        if paths.contains(where: {
+            JellyfinLibraryCoverage.covers(locations: locations, path: $0)
+        }) {
+            // A library under another name already serves this folder; adding
+            // one more would only duplicate the content in the Jellyfin UI.
             return false
         }
         var query = [
@@ -249,5 +258,41 @@ struct JellyfinClient: Sendable {
             throw HTTPError.status(code: result.status, body: result.text())
         }
         return try result.json()
+    }
+}
+
+extension JSONValue {
+    /// The `Locations` array of a `/Library/VirtualFolders` entry.
+    var libraryLocations: [String] {
+        self["Locations"]?.arrayValue?.compactMap(\.stringValue) ?? []
+    }
+}
+
+/// Decides whether an existing Jellyfin library already indexes a folder.
+///
+/// Shared by the connection check and by provisioning so the two can never
+/// disagree: the check must not report a missing library while provisioning
+/// refuses to create a duplicate for the very same path.
+enum JellyfinLibraryCoverage {
+    static func covers(locations: [String], path: String) -> Bool {
+        locations.contains { covers(location: $0, path: path) }
+    }
+
+    /// A library at `location` indexes `path` when they are the same folder or
+    /// `path` lives inside it — Jellyfin scans subfolders recursively. A
+    /// sibling such as `/media/Movies2` is not covered by `/media/Movies`.
+    static func covers(location: String, path: String) -> Bool {
+        let root = normalize(location)
+        let target = normalize(path)
+        guard !root.isEmpty, !target.isEmpty else { return false }
+        return root == target || target.hasPrefix(root + "/")
+    }
+
+    private static func normalize(_ value: String) -> String {
+        var trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        while trimmed.count > 1 && trimmed.hasSuffix("/") {
+            trimmed.removeLast()
+        }
+        return trimmed
     }
 }

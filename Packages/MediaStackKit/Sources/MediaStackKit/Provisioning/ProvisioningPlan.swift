@@ -131,28 +131,38 @@ struct ProvisioningPlan: Sendable {
         key: String,
         paths: ProvisioningPaths
     ) async throws {
-        try await client.ensureLibrary(
-            name: "Movies",
-            collectionType: "movies",
-            paths: [paths.movies.path],
-            apiKey: key
-        )
-        try await client.ensureLibrary(
-            name: "TV",
-            collectionType: "tvshows",
-            paths: [paths.tv.path],
-            apiKey: key
-        )
+        // Folders an existing library already indexes, under any name. The
+        // check counts those as covered too, so creating a second library for
+        // the same path would only duplicate the content in the Jellyfin UI.
+        var covered = try await client.libraries(apiKey: key)
+            .flatMap(\.libraryLocations)
+
+        var requested: [(name: String, collectionType: String?, path: String)] = [
+            (name: "Movies", collectionType: "movies", path: paths.movies.path),
+            (name: "TV", collectionType: "tvshows", path: paths.tv.path),
+        ]
         for (index, extra) in paths.extraLibraries.enumerated() {
-            try await client.ensureLibrary(
+            requested.append((
                 name: MSLocalization.text(
                     "Медиатека \(index + 1)",
                     "Library \(index + 1)"
                 ),
                 collectionType: nil,
-                paths: [extra.path],
+                path: extra.path
+            ))
+        }
+
+        for item in requested
+        where !JellyfinLibraryCoverage.covers(locations: covered, path: item.path) {
+            let created = try await client.ensureLibrary(
+                name: item.name,
+                collectionType: item.collectionType,
+                paths: [item.path],
                 apiKey: key
             )
+            if created {
+                covered.append(item.path)
+            }
         }
     }
 

@@ -253,29 +253,26 @@ struct IntegrationInspector: Sendable {
             settings: preparation.settings,
             layout: preparation.layout
         )
-        let expected = [
-            ("Movies", paths.movies.path),
-            ("TV", paths.tv.path),
-        ]
-        for (name, path) in expected {
-            guard let library = libraries.first(where: {
-                $0["Name"]?.stringValue == name
-            }) else {
-                return .broken(MSLocalization.text(
-                    "Библиотека \(name) отсутствует",
-                    "Library \(name) is missing"
-                ))
-            }
-            let locations = library["Locations"]?.arrayValue?
-                .compactMap(\.stringValue) ?? []
-            guard locations.contains(path) else {
-                return .broken(MSLocalization.text(
-                    "Библиотека \(name) указывает на \(locations.joined(separator: ", "))",
-                    "Library \(name) points to \(locations.joined(separator: ", "))"
-                ))
-            }
+        // A library counts when its path is the expected folder or contains
+        // it: the name is the user's business, Jellyfin scans recursively.
+        let locations = libraries.flatMap(\.libraryLocations)
+        let expected = [paths.movies.path, paths.tv.path]
+            + paths.extraLibraries.map(\.path)
+        guard let missing = expected.first(where: {
+            !JellyfinLibraryCoverage.covers(locations: locations, path: $0)
+        }) else {
+            return .ok
         }
-        return .ok
+        let present = libraries.isEmpty
+            ? MSLocalization.text("библиотек нет", "there are no libraries")
+            : libraries.map { library in
+                let targets = library.libraryLocations.joined(separator: ", ")
+                return "\(library["Name"]?.stringValue ?? "?") → \(targets)"
+            }.joined(separator: "; ")
+        return .broken(MSLocalization.text(
+            "Не найдена библиотека для каталога \(missing). Есть: \(present)",
+            "No library covers \(missing). Existing: \(present)"
+        ))
     }
 
     private func checkTransmission() async throws -> IntegrationState {
