@@ -260,8 +260,12 @@ struct IntegrationInspector: Sendable {
                 ))
             }
             return .broken(MSLocalization.text(
-                "API-ключ Jellyfin отсутствует — нажмите «Починить», чтобы создать ключ",
-                "Jellyfin API key is missing — use Repair to create it"
+                "API-ключ Jellyfin отсутствует — нажмите «Починить», чтобы создать ключ. "
+                    + "Если починка сообщит, что пароль не подходит, введите актуальный "
+                    + "пароль в настройках («Доступ к веб-интерфейсам»).",
+                "Jellyfin API key is missing — use Repair to create it. If Repair "
+                    + "reports that the password does not match, enter the current "
+                    + "one in Settings (Web interface access)."
             ))
         }
         let client = JellyfinClient(port: preparation.port(for: ComponentID("jellyfin")))

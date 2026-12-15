@@ -385,13 +385,14 @@ final class Localization {
         .settingsJellyfinPasswordPlaceholder: ("пароль от Jellyfin", "Jellyfin password"),
         .settingsJellyfinPasswordSaved: ("Сохранён в Keychain", "Saved in Keychain"),
         .settingsJellyfinPasswordHint: (
-            "Нужен, если пароля нет в связке ключей — например, данные Jellyfin "
-                + "перенесены с другого Mac. Введите пароль и нажмите «Сохранить»: "
-                + "приложение создаст API-ключ Jellyfin и сохранит пароль.",
-            "Needed when the password is missing from the Keychain — for example, "
-                + "Jellyfin data was copied from another Mac. Enter the password and "
-                + "press Save: the app will create the Jellyfin API key and store "
-                + "the password."
+            "Нужен, если пароля нет в связке ключей или он не подходит — например, "
+                + "данные Jellyfin перенесены с другого Mac. Введите актуальный пароль "
+                + "и нажмите «Сохранить»: приложение заменит сохранённый, создаст "
+                + "API-ключ Jellyfin и восстановит связи.",
+            "Needed when the password is missing from the Keychain or does not "
+                + "match — for example, Jellyfin data was copied from another Mac. "
+                + "Enter the current password and press Save: the app will replace "
+                + "the stored one, create the Jellyfin API key and repair the links."
         ),
         .settingsUsername: ("Пользователь", "Username"),
         .settingsShowPassword: ("Показать пароль", "Show password"),

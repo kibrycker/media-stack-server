@@ -111,10 +111,28 @@ struct ProvisioningPlan: Sendable {
                 "Jellyfin admin password was not found"
             ))
         }
-        let token = try await client.authenticate(
-            username: ProvisioningAccount.jellyfinUsername,
-            password: password
-        )
+        let token: String
+        do {
+            token = try await client.authenticate(
+                username: ProvisioningAccount.jellyfinUsername,
+                password: password
+            )
+        } catch let error as HTTPError where error.isUnauthorized {
+            // The stored password simply is not the one the server knows: the
+            // Jellyfin data came from another Mac while the Keychain did not,
+            // or the password was changed in the web UI. Left as a bare `401`
+            // this reads like a broken server instead of a wrong password.
+            throw ProvisioningStepError(message: MSLocalization.text(
+                "Пароль администратора Jellyfin не подходит: Jellyfin отклонил вход "
+                    + "(HTTP 401). Введите актуальный пароль в настройках "
+                    + "(«Доступ к веб-интерфейсам») и сохраните — приложение "
+                    + "заменит сохранённый пароль и создаст API-ключ.",
+                "The Jellyfin admin password does not match: Jellyfin rejected "
+                    + "the sign-in (HTTP 401). Enter the current password in "
+                    + "Settings (Web interface access) and save — the app will "
+                    + "replace the stored password and create the API key."
+            ))
+        }
         let key = try await client.findOrCreateAPIKey(
             appName: "MediaStack",
             userToken: token

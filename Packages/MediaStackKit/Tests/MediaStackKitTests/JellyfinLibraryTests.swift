@@ -154,8 +154,7 @@ final class JellyfinLibraryTests: XCTestCase {
 
     // MARK: - Repair
 
-    func testRepairCreatesNothingForFoldersAlreadyIndexed() async throws {
-        let media = mediaPath
+    func testRepairCreatesNothingForFoldersAlreadyIndexed() async throws {        let media = mediaPath
         let creations = FolderCreations()
         let outcome = await repair(
             existing: [
@@ -186,6 +185,25 @@ final class JellyfinLibraryTests: XCTestCase {
             creations.total,
             1,
             "only the folder without a library may be created"
+        )
+    }
+
+    /// The state of a Mac whose Jellyfin data was copied over while the
+    /// Keychain stayed behind: the stored admin password is rejected, and a
+    /// bare `HTTP 401` would tell the user nothing about what to do.
+    func testApiKeyStepExplainsThatTheStoredPasswordDoesNotMatch() async throws {
+        let outcome = await repairAPIKey()
+        guard case let .failed(step, message) = outcome else {
+            return XCTFail("Expected a failed step, got \(outcome)")
+        }
+        XCTAssertEqual(step, "jellyfin.api-key")
+        XCTAssertTrue(
+            message.contains("не подходит"),
+            "the message must name the wrong password, got: \(message)"
+        )
+        XCTAssertTrue(
+            message.contains("настройках"),
+            "the message must point at the settings field, got: \(message)"
         )
     }
 
@@ -285,6 +303,54 @@ final class JellyfinLibraryTests: XCTestCase {
             )
             return await engine.repair(
                 steps: ["jellyfin.libraries"],
+                of: ComponentID("jellyfin")
+            )
+        } catch {
+            return .failed(step: "setup", message: "\(error)")
+        }
+    }
+
+    /// Runs the `jellyfin.api-key` step against a Jellyfin that refuses the
+    /// stored admin password.
+    private func repairAPIKey() async -> ProvisioningOutcome {
+        do {
+            let server = try StubHTTPServer { method, path, _ in
+                switch (method, path) {
+                case ("POST", "/Users/AuthenticateByName"):
+                    return (401, "Error processing request.")
+                default:
+                    return (404, "")
+                }
+            }
+            defer { server.stop() }
+            let port = try server.start()
+            // No API key, so the step has to authenticate — and the password
+            // is the one the server no longer knows.
+            let secrets = InMemorySecretStore(values: [
+                ProvisioningSecretKey.jellyfinAdminPassword: "stale-password",
+            ])
+            let preparation = try makePreparation(port: port, secrets: secrets)
+            let layout = self.layout
+            try layout.createBaseDirectories()
+            let store = ProvisioningLedgerStore(
+                fileURL: layout.stateDirectory
+                    .appendingPathComponent("provisioning.json")
+            )
+            try store.save(ProvisioningLedger(components: [
+                "jellyfin": ProvisioningProgress(
+                    completedSteps: ["jellyfin.wizard"]
+                ),
+            ]))
+            let engine = try ProvisioningEngine(
+                catalog: preparation.catalog,
+                layout: layout,
+                settings: preparation.settings,
+                secrets: secrets,
+                store: store,
+                steps: ProvisioningPlan(preparation: preparation).steps()
+            )
+            return await engine.repair(
+                steps: ["jellyfin.api-key"],
                 of: ComponentID("jellyfin")
             )
         } catch {
