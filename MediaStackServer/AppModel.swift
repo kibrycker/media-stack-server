@@ -58,6 +58,10 @@ final class AppModel {
     private(set) var state: CatalogState
     private(set) var manifestURL: URL?
     var settingsDraft: AppSettings = .defaults()
+    /// Login-item state as the system reports it, refreshed after every save
+    /// so a change made in System Settings shows up here too.
+    private(set) var loginItemState: LoginItemState = .notRegistered
+    private(set) var loginItemError: String?
     /// Password input for the solver proxy. It never becomes part of
     /// `settingsDraft`; the runtime stores it in the Keychain.
     var proxyPasswordDraft = ""
@@ -211,13 +215,16 @@ final class AppModel {
                 .appendingPathComponent("MediaStack", isDirectory: true).path
         }
         showOnboarding = !onboarding.isCompleted
+        refreshLoginItemState()
         updateJournal = runtime.updateJournalEntries()
         backups = (try? runtime.listBackups()) ?? []
         startPolling()
         startUpdateScheduling()
         Task {
             await refreshStatuses()
-            if !onboarding.isCompleted {
+            if runtime.settings.startsComponentsOnLaunch(
+                onboardingCompleted: onboarding.isCompleted
+            ) {
                 await startAllIfNeeded()
             }
         }
@@ -438,6 +445,17 @@ final class AppModel {
         settingsIssues = settingsDraft.validate(against: catalog)
     }
 
+    /// Re-reads the login item from the system. The stored intent alone would
+    /// keep showing "on" after the user turned the item off in System Settings.
+    func refreshLoginItemState() {
+        loginItemState = runtime.loginItemState
+        loginItemError = runtime.loginItemError
+    }
+
+    func openLoginItemSystemSettings() {
+        runtime.openLoginItemSystemSettings()
+    }
+
     func portIssue(for component: String) -> String? {
         settingsIssues.first { $0.field == "ports.\(component)" }?.message
     }
@@ -467,6 +485,9 @@ final class AppModel {
             proxyPasswordDraft = ""
             clearProxyPassword = false
             jellyfinAdminPasswordDraft = ""
+            // The intent reached the system during apply; show what the system
+            // actually did with it, including a refusal.
+            refreshLoginItemState()
             if runtime.settings.logging.level != previousLevel {
                 applyLogLevelFilter(runtime.settings.logging.level)
             }

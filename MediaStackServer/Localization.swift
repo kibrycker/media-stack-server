@@ -121,6 +121,17 @@ enum L10nKey: String, CaseIterable {
     case settingsBrowserDefault
     case settingsBrowserHint
     case settingsBrowserMissing
+    case settingsStartComponentsAtLaunch
+    case settingsStartComponentsAtLaunchHint
+    case settingsLaunchAtLogin
+    case settingsLaunchAtLoginHint
+    case loginItemStatusEnabled
+    case loginItemStatusNotRegistered
+    case loginItemStatusRequiresApproval
+    case loginItemStatusNotFound
+    case loginItemStatusError
+    case loginItemOpenSystemSettings
+    case loginItemInstallHint
 
     case onboardingTitle
     case onboardingWelcomeTitle
@@ -450,6 +461,45 @@ final class Localization {
                 + "выберите браузер заново в настройках.",
             "The selected browser is unavailable. The address was opened in the system "
                 + "browser; choose a browser again in Settings."
+        ),
+        .settingsStartComponentsAtLaunch: (
+            "Автозапуск компонентов при запуске приложения",
+            "Start components when the app opens"
+        ),
+        .settingsStartComponentsAtLaunchHint: (
+            "Действует при следующем запуске приложения: стартуют компоненты, "
+                + "отмеченные в разделе «Порты». Само приложение при этом открывается, "
+                + "как обычно.",
+            "Applies the next time the app opens: the components ticked in the "
+                + "Ports section start. The app itself opens as usual."
+        ),
+        .settingsLaunchAtLogin: ("Запускать при входе в систему", "Start at login"),
+        .settingsLaunchAtLoginHint: (
+            "Приложение запускается после входа в систему и поднимает компоненты "
+                + "само. Без приложения серверы не работают.",
+            "The app starts after you log in and brings the components up itself. "
+                + "The servers do not run without the app."
+        ),
+        .loginItemStatusEnabled: ("Зарегистрирован в списке входа", "Registered as a login item"),
+        .loginItemStatusNotRegistered: ("Не зарегистрирован", "Not registered"),
+        .loginItemStatusRequiresApproval: (
+            "Система ждёт разрешения в Системных настройках",
+            "Waiting for approval in System Settings"
+        ),
+        .loginItemStatusNotFound: (
+            "Не найден: приложение не установлено в «Приложения»",
+            "Not found: the app is not installed in Applications"
+        ),
+        .loginItemStatusError: ("Не удалось зарегистрировать: %@", "Could not register: %@"),
+        .loginItemOpenSystemSettings: (
+            "Открыть настройки входа",
+            "Open Login Items settings"
+        ),
+        .loginItemInstallHint: (
+            "Надёжная регистрация работает, когда приложение установлено "
+                + "из дистрибутива в «Приложения».",
+            "Registration is reliable when the app is installed from the "
+                + "installer into Applications."
         ),
 
         .onboardingTitle: ("Первый запуск", "First run"),

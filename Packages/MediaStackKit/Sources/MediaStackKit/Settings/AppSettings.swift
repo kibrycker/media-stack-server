@@ -222,7 +222,7 @@ struct BrowserSettings: Codable, Sendable, Equatable {
 
 /// Persisted application settings. Secrets never live here; they are stored in Keychain.
 struct AppSettings: Codable, Sendable, Equatable {
-    static let currentSchemaVersion = 8
+    static let currentSchemaVersion = 9
 
     var schemaVersion: Int
     var mediaDirectories: [String]
@@ -230,6 +230,13 @@ struct AppSettings: Codable, Sendable, Equatable {
     var componentConfigDirectories: [String: String]
     var ports: [String: Int]
     var autoStart: [String: Bool]
+    /// Whether components start on their own when the app launches. The
+    /// per-component `autoStart` decides which ones; this decides whether the
+    /// launch starts any at all.
+    var startComponentsAtLaunch: Bool
+    /// Intent to register the app as a login item. The system registration is
+    /// the source of truth for the actual state and is shown separately.
+    var launchAtLogin: Bool
     var logging: LoggingSettings
     var updates: UpdateSettings
     var network: NetworkSettings
@@ -243,6 +250,8 @@ struct AppSettings: Codable, Sendable, Equatable {
         componentConfigDirectories: [String: String] = [:],
         ports: [String: Int] = [:],
         autoStart: [String: Bool] = [:],
+        startComponentsAtLaunch: Bool = true,
+        launchAtLogin: Bool = false,
         logging: LoggingSettings = LoggingSettings(),
         updates: UpdateSettings = UpdateSettings(),
         network: NetworkSettings = NetworkSettings(),
@@ -255,6 +264,8 @@ struct AppSettings: Codable, Sendable, Equatable {
         self.componentConfigDirectories = componentConfigDirectories
         self.ports = ports
         self.autoStart = autoStart
+        self.startComponentsAtLaunch = startComponentsAtLaunch
+        self.launchAtLogin = launchAtLogin
         self.logging = logging
         self.updates = updates
         self.network = network
@@ -274,6 +285,15 @@ struct AppSettings: Codable, Sendable, Equatable {
 
     func isDisabled(_ manifest: ComponentManifest) -> Bool {
         autoStart[manifest.id] == false && !manifest.required
+    }
+
+    /// Whether the launch of the app starts components on its own.
+    ///
+    /// The first-run flow always starts them — the last onboarding step shows
+    /// working servers, so honouring the setting there would make onboarding
+    /// claim readiness it does not have. Afterwards the setting decides.
+    func startsComponentsOnLaunch(onboardingCompleted: Bool) -> Bool {
+        !onboardingCompleted || startComponentsAtLaunch
     }
 }
 

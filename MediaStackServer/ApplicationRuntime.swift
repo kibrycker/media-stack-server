@@ -1,6 +1,18 @@
 import AppKit
 import Darwin
 import Foundation
+import ServiceManagement
+
+/// Registration state of the login item, always read back from the system so
+/// a change made behind the app's back (System Settings, an app update that
+/// moved the bundle) stays visible instead of being masked by the stored
+/// intent.
+enum LoginItemState: Equatable {
+    case enabled
+    case notRegistered
+    case requiresApproval
+    case notFound
+}
 
 /// Owns the process supervisor and provisioning state for the lifetime of the
 /// application.
@@ -15,6 +27,9 @@ final class ApplicationRuntime {
     private(set) var supervisor: ProcessSupervisor?
     private(set) var configurationError: String?
     private(set) var settings: AppSettings = .defaults()
+    /// Last failure of a login-item registration attempt, shown verbatim in
+    /// Settings. Cleared by the next successful attempt.
+    private(set) var loginItemError: String?
     private(set) var preparation: ComponentPreparation?
     private(set) var provisioning: ProvisioningEngine?
     private(set) var lastOutcomes: [ComponentID: ProvisioningOutcome] = [:]
@@ -611,6 +626,43 @@ final class ApplicationRuntime {
 
     // MARK: - Tools
 
+    // MARK: - Login item
+
+    /// Actual registration state, always read from the system — never from
+    /// `settings.launchAtLogin`, which only stores the intent.
+    var loginItemState: LoginItemState {
+        switch SMAppService.mainApp.status {
+        case .enabled: .enabled
+        case .requiresApproval: .requiresApproval
+        case .notFound: .notFound
+        default: .notRegistered
+        }
+    }
+
+    /// Brings the system registration in line with the stored intent. A
+    /// failure is kept for the UI: a refused registration must be visible,
+    /// not swallowed, and the app must not look registered when it is not.
+    func syncLoginItem(to enabled: Bool) {
+        let service = SMAppService.mainApp
+        do {
+            if enabled {
+                if service.status != .enabled {
+                    try service.register()
+                }
+            } else if service.status == .enabled || service.status == .requiresApproval {
+                try service.unregister()
+            }
+            loginItemError = nil
+        } catch {
+            loginItemError = error.localizedDescription
+        }
+    }
+
+    /// Opens the System Settings pane that approves the login item.
+    func openLoginItemSystemSettings() {
+        SMAppService.openSystemSettingsLoginItems()
+    }
+
     // MARK: - Settings
 
     /// Persists settings and refreshes provisioning. Port and auto-start changes
@@ -684,6 +736,15 @@ final class ApplicationRuntime {
             throw error
         }
         settings = newSettings
+
+        // The login item is a system-side effect of saving: the intent lives
+        // in settings.json, the registration in SMAppService, and this is the
+        // single place where a deliberate change of the intent reaches the
+        // system. An unchanged intent never re-registers — a status the user
+        // turned off in System Settings stays off and keeps being displayed.
+        if newSettings.launchAtLogin != previousSettings.launchAtLogin {
+            syncLoginItem(to: newSettings.launchAtLogin)
+        }
 
         if let preparation {
             let refreshed = ComponentPreparation(
@@ -793,6 +854,11 @@ final class ApplicationRuntime {
         } catch {
             try? settingsStore.save(previousSettings)
             settings = previousSettings
+            if newSettings.launchAtLogin != previousSettings.launchAtLogin {
+                // The settings rolled back, so the stored intent did too —
+                // keep the system registration following the intent.
+                syncLoginItem(to: previousSettings.launchAtLogin)
+            }
             restoreProxyPassword(previousPassword)
             await supervisor.updateComponentEnvironment(
                 solverProxyEnvironment(for: previousSettings),

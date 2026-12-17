@@ -528,6 +528,89 @@ final class SettingsTests: XCTestCase {
         XCTAssertEqual(reloaded.proxy.bypassHosts, "nas.local")
     }
 
+    func testMigrationV9AddsLaunchSettingsAndKeepsValues() throws {
+        var v8 = makeSettingsFile(version: 8, level: "warning")
+        // A real v8 file already carries the fields that v6/v7 added.
+        v8["proxy"] = [
+            "enabled": false,
+            "server": "",
+            "username": "",
+            "metadataComponents": [String](),
+            "bypassHosts": "",
+        ]
+        try JSONSerialization.data(withJSONObject: v8).write(to: store.fileURL)
+
+        let loaded = try store.load()
+        XCTAssertEqual(loaded.schemaVersion, AppSettings.currentSchemaVersion)
+        XCTAssertTrue(loaded.startComponentsAtLaunch)
+        XCTAssertFalse(loaded.launchAtLogin)
+        XCTAssertEqual(loaded.mediaDirectories, ["/Users/test/Series"])
+        XCTAssertEqual(loaded.ports, ["sonarr": 8989])
+
+        // Both fields round-trip through a save, and the login-item intent is
+        // stored as a plain flag — the system registration status never
+        // reaches the file.
+        var editable = loaded
+        editable.startComponentsAtLaunch = false
+        editable.launchAtLogin = true
+        try store.save(editable)
+
+        let object = try JSONSerialization.jsonObject(
+            with: Data(contentsOf: store.fileURL)
+        ) as? [String: Any]
+        XCTAssertEqual(object?["launchAtLogin"] as? Bool, true)
+        XCTAssertNil(object?["launchAtLoginStatus"])
+
+        let reloaded = try store.load()
+        XCTAssertFalse(reloaded.startComponentsAtLaunch)
+        XCTAssertTrue(reloaded.launchAtLogin)
+    }
+
+    func testStartsComponentsOnLaunchFollowsSettingAfterOnboarding() {
+        var settings = AppSettings.defaults()
+        settings.startComponentsAtLaunch = true
+        XCTAssertTrue(settings.startsComponentsOnLaunch(onboardingCompleted: true))
+        XCTAssertTrue(settings.startsComponentsOnLaunch(onboardingCompleted: false))
+
+        settings.startComponentsAtLaunch = false
+        XCTAssertFalse(settings.startsComponentsOnLaunch(onboardingCompleted: true))
+        // The first run always starts them: onboarding ends by showing
+        // working servers, whatever the setting says.
+        XCTAssertTrue(settings.startsComponentsOnLaunch(onboardingCompleted: false))
+    }
+
+    func testSavingLaunchAtLoginKeepsSystemStateOutOfTheFile() throws {
+        // A file from before v9 still loads after the intent was saved.
+        var v8 = makeSettingsFile(version: 8, level: "warning")
+        v8["proxy"] = [
+            "enabled": false,
+            "server": "",
+            "username": "",
+            "metadataComponents": [String](),
+            "bypassHosts": "",
+        ]
+        try JSONSerialization.data(withJSONObject: v8).write(to: store.fileURL)
+        var settings = try store.load()
+
+        settings.launchAtLogin = true
+        try store.save(settings)
+
+        // Only the intent is persisted: the registration state belongs to
+        // SMAppService and must never be mirrored into settings.json, or it
+        // would go stale and lie after the app moves or the user opts out.
+        let object = try JSONSerialization.jsonObject(
+            with: Data(contentsOf: store.fileURL)
+        ) as? [String: Any]
+        XCTAssertEqual(object?["launchAtLogin"] as? Bool, true)
+        XCTAssertNil(object?["launchAtLoginStatus"])
+        XCTAssertNil(object?["loginItemStatus"])
+
+        let reloaded = try store.load()
+        XCTAssertEqual(reloaded.schemaVersion, AppSettings.currentSchemaVersion)
+        XCTAssertTrue(reloaded.launchAtLogin)
+        XCTAssertEqual(reloaded.mediaDirectories, ["/Users/test/Series"])
+    }
+
     func testValidatePathsRejectsMissingDirectoryWhenCreationDisabled() {
         var settings = AppSettings.defaults()
         settings.downloadDirectory = root

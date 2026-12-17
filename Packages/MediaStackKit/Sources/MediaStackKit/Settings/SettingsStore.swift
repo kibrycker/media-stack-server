@@ -105,6 +105,14 @@ enum SettingsMigrations {
                 ]
             }
         },
+        SettingsMigration(fromVersion: 8) { object in
+            // v9 adds launch-time behaviour: whether components start with
+            // the app — the first-run flow already started them, ordinary
+            // launches did not — and whether the app itself starts at login,
+            // which stays opt-in.
+            object["startComponentsAtLaunch"] = true
+            object["launchAtLogin"] = false
+        },
     ]
     }
 }

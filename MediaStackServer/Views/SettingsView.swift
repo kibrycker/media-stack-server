@@ -20,7 +20,12 @@ struct SettingsView: View {
         }
         .formStyle(.grouped)
         .navigationTitle(model.localization[.settingsTitle])
-        .task { model.refreshBrowserOptions() }
+        .task {
+            model.refreshBrowserOptions()
+            // The system may have changed the login item while the app was
+            // running (System Settings, an update that moved the bundle).
+            model.refreshLoginItemState()
+        }
         .toolbar {
             ToolbarItem {
                 Button(model.localization[.actionApply]) {
@@ -70,6 +75,75 @@ struct SettingsView: View {
             Text(model.localization[.settingsBrowserHint])
                 .font(.caption)
                 .foregroundStyle(.secondary)
+
+            Toggle(
+                model.localization[.settingsStartComponentsAtLaunch],
+                isOn: $model.settingsDraft.startComponentsAtLaunch
+            )
+            Text(model.localization[.settingsStartComponentsAtLaunchHint])
+                .font(.caption)
+                .foregroundStyle(.secondary)
+
+            Toggle(
+                model.localization[.settingsLaunchAtLogin],
+                isOn: $model.settingsDraft.launchAtLogin
+            )
+            Text(model.localization[.settingsLaunchAtLoginHint])
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            loginItemStatusRow
+        }
+    }
+
+    /// The stored `launchAtLogin` flag is only the intent; this row shows what
+    /// the system actually reports, so a refusal or a change made behind the
+    /// app's back is visible instead of masked.
+    @ViewBuilder
+    private var loginItemStatusRow: some View {
+        switch model.loginItemState {
+        case .enabled:
+            Label(
+                model.localization[.loginItemStatusEnabled],
+                systemImage: "checkmark.circle"
+            )
+            .font(.caption)
+            .foregroundStyle(.secondary)
+        case .notRegistered:
+            Label(
+                model.localization[.loginItemStatusNotRegistered],
+                systemImage: "circle"
+            )
+            .font(.caption)
+            .foregroundStyle(.secondary)
+        case .requiresApproval:
+            Label(
+                model.localization[.loginItemStatusRequiresApproval],
+                systemImage: "exclamationmark.triangle"
+            )
+            .font(.caption)
+            .foregroundStyle(.orange)
+            Button(model.localization[.loginItemOpenSystemSettings]) {
+                model.openLoginItemSystemSettings()
+            }
+            .font(.caption)
+        case .notFound:
+            Label(
+                model.localization[.loginItemStatusNotFound],
+                systemImage: "exclamationmark.triangle"
+            )
+            .font(.caption)
+            .foregroundStyle(.orange)
+            Text(model.localization[.loginItemInstallHint])
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+        if let error = model.loginItemError {
+            Label(
+                model.localization.format(.loginItemStatusError, error),
+                systemImage: "xmark.circle"
+            )
+            .font(.caption)
+            .foregroundStyle(.red)
         }
     }
 
