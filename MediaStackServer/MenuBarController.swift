@@ -106,6 +106,11 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         }
     }
 
+    /// The icon is tinted instead of carrying a dot or a counter: the width
+    /// never changes, so blinking cannot make the icon jump sideways. The
+    /// colour is the state — red when something crashed, green when everything
+    /// runs, yellow otherwise — and while a start/stop is in flight it blinks
+    /// between that colour and grey.
     private func updateIcon() {
         guard let button = statusItem.button else { return }
         let image = NSImage(
@@ -115,54 +120,39 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         image?.isTemplate = true
         button.image = image
         button.imagePosition = .imageLeading
-        button.attributedTitle = indicatorText()
+        button.title = ""
+        button.contentTintColor = currentTint()
         button.toolTip = tooltipText()
     }
 
-    /// The state dot plus "running/total". Colours: red when any component
-    /// crashed, green when everything runs, yellow otherwise; while a start or
-    /// stop is in flight the dot blinks.
-    private func indicatorText() -> NSAttributedString {
-        let text = NSAttributedString()
-        guard status.total > 0 else { return text }
-
-        var parts: [NSAttributedString] = []
-        if !(status.busy && !blinkOn) {
-            parts.append(
-                NSAttributedString(
-                    string: " ●",
-                    attributes: [.foregroundColor: dotColor()]
-                )
-            )
-        }
-        parts.append(
-            NSAttributedString(
-                string: " \(status.running)/\(status.total)",
-                attributes: [.foregroundColor: NSColor.secondaryLabelColor]
-            )
-        )
-        let result = NSMutableAttributedString()
-        parts.forEach { result.append($0) }
-        return result
-    }
-
-    private func dotColor() -> NSColor {
+    private func stateColor() -> NSColor {
+        // Nothing known yet (catalog not loaded): stay neutral instead of
+        // claiming a state.
+        guard status.total > 0 else { return .labelColor }
         if status.problems > 0 { return .systemRed }
         if status.running >= status.total { return .systemGreen }
         return .systemYellow
     }
 
+    private func currentTint() -> NSColor {
+        guard status.busy, !blinkOn else { return stateColor() }
+        return .disabledControlTextColor
+    }
+
+    /// The tooltip is where the "N of M" counter lives: the icon itself stays
+    /// a single glyph.
     private func tooltipText() -> String {
+        let counter = " (\(status.running)/\(status.total))"
         if status.busy {
-            return localization[.menuBarStatusStarting]
+            return localization[.menuBarStatusStarting] + (status.total > 0 ? counter : "")
         }
         if status.problems > 0 {
-            return localization[.menuBarStatusProblems]
+            return localization[.menuBarStatusProblems] + (status.total > 0 ? counter : "")
         }
-        if status.running >= status.total, status.total > 0 {
-            return localization[.menuBarStatusAllRunning]
+        if status.total > 0, status.running >= status.total {
+            return localization[.menuBarStatusAllRunning] + counter
         }
-        return localization[.menuBarStatusSomeStopped]
+        return localization[.menuBarStatusSomeStopped] + (status.total > 0 ? counter : "")
     }
 
     // MARK: - NSMenuDelegate

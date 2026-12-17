@@ -8,12 +8,21 @@ struct MyApp: App {
     @State private var model = AppModel()
 
     var body: some Scene {
+        // Wired once while the scenes are built, because in menu-bar mode no
+        // view ever appears at launch: the tray item still needs a way to
+        // raise the window, and configuration (and therefore component
+        // autostart) must not depend on a window showing up.
+        let _ = prepareLaunch()
+
         Window(model.localization[.appName], id: "main") {
             ContentView(model: model)
                 .onAppear {
                     // The menu-bar item raises the window through the same
                     // SwiftUI command the Settings menu uses.
-                    model.openMainWindow = { openWindow(id: "main") }
+                    model.openMainWindow = {
+                        appDelegate.revealMainWindow()
+                        openWindow(id: "main")
+                    }
                 }
         }
         .commands {
@@ -58,6 +67,19 @@ struct MyApp: App {
                 }
                 .keyboardShortcut("k", modifiers: [.command, .shift])
             }
+        }
+    }
+
+    private func prepareLaunch() {
+        model.openMainWindow = {
+            appDelegate.revealMainWindow()
+            openWindow(id: "main")
+        }
+        // Configuration normally hangs off ContentView's .task; with the
+        // window suppressed at launch nothing would ever run it, so start it
+        // here. It is idempotent — the later .task call is a no-op.
+        DispatchQueue.main.async {
+            model.configure()
         }
     }
 }

@@ -80,9 +80,9 @@ final class ApplicationRuntime {
             self.settingsStore = store
             self.settings = settings
             self.layout = layout
-            // Restore the saved presentation mode before the UI settles: a
-            // menu-bar launch must not flash a Dock icon.
-            applyInterfaceMode(settings.interfaceMode)
+            // Restore the saved presentation mode as early as the runtime is
+            // built: a menu-bar launch must not flash a Dock icon.
+            setInterfaceMode(settings.interfaceMode)
 
             let registry = ManagedComponentRegistry(
                 fileURL: layout.stateDirectory
@@ -672,19 +672,46 @@ final class ApplicationRuntime {
 
     // MARK: - Interface mode
 
+    /// The mode saved in settings.json, read without building the whole
+    /// runtime: needed before the first window exists, both to place the app
+    /// early and to decide whether the window should even open.
+    static func savedInterfaceMode() -> InterfaceMode {
+        let layout = DataLayout.standard()
+        guard let settings = try? SettingsStore(fileURL: layout.settingsFile).load() else {
+            return .default
+        }
+        return settings.interfaceMode
+    }
+
+    /// Applies the saved mode as early as possible — from
+    /// `applicationWillFinishLaunching`, so the Dock icon never has a reason
+    /// to flash in menu-bar mode.
+    func applyLaunchInterfaceMode() {
+        setInterfaceMode(Self.savedInterfaceMode())
+    }
+
     /// Applies where the app presents itself: the Dock (regular) or the menu
-    /// bar (accessory). Called on save and again at launch, so the restored
-    /// mode matches settings.json without a restart. The window is never
-    /// touched — switching is cosmetic and must not disturb the servers.
+    /// bar (accessory), without touching focus. Called on save and again at
+    /// launch, so the restored mode matches settings.json without a restart.
+    /// The window is never touched — switching is cosmetic and must not
+    /// disturb the servers.
     func applyInterfaceMode(_ mode: InterfaceMode) {
-        let policy: NSApplication.ActivationPolicy = mode == .menuBar ? .accessory : .regular
-        NSApp.setActivationPolicy(policy)
-        menuBarController.isVisible = mode == .menuBar
+        setInterfaceMode(mode)
         if mode == .menuBar {
             // Dropping the Dock icon must not drop the open window with it.
             NSApp.activate(ignoringOtherApps: true)
         }
     }
+
+    private func setInterfaceMode(_ mode: InterfaceMode) {
+        appliedInterfaceMode = mode
+        let policy: NSApplication.ActivationPolicy = mode == .menuBar ? .accessory : .regular
+        NSApp.setActivationPolicy(policy)
+        menuBarController.isVisible = mode == .menuBar
+    }
+
+    /// The mode currently in effect — what the last apply actually set.
+    private(set) var appliedInterfaceMode: InterfaceMode = .default
 
     // MARK: - Settings
 
@@ -1044,6 +1071,67 @@ final class ApplicationRuntime {
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private var terminationInProgress = false
+
+    /// While true the main window must not be on screen: in menu-bar mode the
+    /// app launches straight into the status bar and shows the window only
+    /// when it is asked for.
+    private var mainWindowSuppressed = false
+    private var windowObserver: NSObjectProtocol?
+
+    /// Before the first window is created: in menu-bar mode the app must go
+    /// straight to the status bar instead of flashing a Dock icon.
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        ApplicationRuntime.shared.applyLaunchInterfaceMode()
+    }
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        guard ApplicationRuntime.shared.appliedInterfaceMode == .menuBar else { return }
+        startSuppressingMainWindow()
+    }
+
+    /// Hides the main window the moment it tries to appear, without waiting
+    /// for it to be painted: SwiftUI shows the launch window right after
+    /// `didFinishLaunching`, and the key-window notification fires while the
+    /// window is still off-screen, so nothing flashes.
+    private func startSuppressingMainWindow() {
+        mainWindowSuppressed = true
+        NSApp.windows.forEach(hideIfMainWindow)
+        windowObserver = NotificationCenter.default.addObserver(
+            forName: NSWindow.didBecomeKeyNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self, self.mainWindowSuppressed else { return }
+                NSApp.windows.forEach(self.hideIfMainWindow)
+            }
+        }
+    }
+
+    /// Stops hiding: called right before an explicit request for the window
+    /// (tray item, reopen) so the window is allowed to stay.
+    func revealMainWindow() {
+        mainWindowSuppressed = false
+    }
+
+    /// Spotlight and `open -a` count as an explicit request for the app.
+    func applicationShouldHandleReopen(
+        _ sender: NSApplication,
+        hasVisibleWindows: Bool
+    ) -> Bool {
+        revealMainWindow()
+        return true
+    }
+
+    private func hideIfMainWindow(_ window: NSWindow) {
+        // Panels (alerts), menus and the status bar are not the main window.
+        guard !(window is NSPanel) else { return }
+        let kind = String(describing: type(of: window))
+        guard !kind.contains("Menu"),
+              !kind.contains("StatusBar"),
+              !kind.contains("Popover") else { return }
+        window.orderOut(nil)
+    }
 
     func applicationShouldTerminate(
         _ sender: NSApplication
