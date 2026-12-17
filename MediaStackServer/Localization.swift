@@ -132,6 +132,12 @@ enum L10nKey: String, CaseIterable {
     case loginItemStatusError
     case loginItemOpenSystemSettings
     case loginItemInstallHint
+    case menuBarOpenWindow
+    case menuBarQuit
+    case settingsInterfaceMode
+    case settingsInterfaceModeDock
+    case settingsInterfaceModeMenuBar
+    case settingsInterfaceModeHint
 
     case onboardingTitle
     case onboardingWelcomeTitle
@@ -500,6 +506,19 @@ final class Localization {
                 + "из дистрибутива в «Приложения».",
             "Registration is reliable when the app is installed from the "
                 + "installer into Applications."
+        ),
+        .menuBarOpenWindow: ("Открыть окно", "Open window"),
+        .menuBarQuit: ("Завершить", "Quit"),
+        .settingsInterfaceMode: ("Режим приложения", "App mode"),
+        .settingsInterfaceModeDock: ("Dock", "Dock"),
+        .settingsInterfaceModeMenuBar: ("Строка меню", "Menu bar"),
+        .settingsInterfaceModeHint: (
+            "В режиме строки меню иконка исчезает из Dock, а всё управление — "
+                + "окно, запуск и остановка серверов — остаётся в иконке "
+                + "строки меню. Переключение применяется сразу.",
+            "In menu-bar mode the icon leaves the Dock and everything — the "
+                + "window, starting and stopping servers — stays in the menu "
+                + "bar icon. A switch applies immediately."
         ),
 
         .onboardingTitle: ("Первый запуск", "First run"),

@@ -58,6 +58,9 @@ final class AppModel {
     private(set) var state: CatalogState
     private(set) var manifestURL: URL?
     var settingsDraft: AppSettings = .defaults()
+    /// Set by the scene so the menu-bar item can raise the main window through
+    /// the same SwiftUI command the app menu uses.
+    var openMainWindow: () -> Void = {}
     /// Login-item state as the system reports it, refreshed after every save
     /// so a change made in System Settings shows up here too.
     private(set) var loginItemState: LoginItemState = .notRegistered
@@ -216,6 +219,7 @@ final class AppModel {
         }
         showOnboarding = !onboarding.isCompleted
         refreshLoginItemState()
+        wireMenuBarController()
         updateJournal = runtime.updateJournalEntries()
         backups = (try? runtime.listBackups()) ?? []
         startPolling()
@@ -300,6 +304,9 @@ final class AppModel {
     func refreshStatuses() async {
         let updated = await runtime.allStatuses()
         statuses = Dictionary(uniqueKeysWithValues: updated.map { ($0.id, $0) })
+        runtime.menuBarController.setRunning(
+            statuses.values.contains { $0.state.isRunning }
+        )
     }
 
     func status(for id: ComponentID) -> ComponentStatus {
@@ -454,6 +461,30 @@ final class AppModel {
 
     func openLoginItemSystemSettings() {
         runtime.openLoginItemSystemSettings()
+    }
+
+    /// Connects the menu-bar item to the same intents the window uses, so a
+    /// server started from the tray behaves exactly like one started from the
+    /// UI. The running-state indicator follows every status refresh.
+    private func wireMenuBarController() {
+        let bar = runtime.menuBarController
+        bar.onOpenWindow = { [weak self] in
+            self?.openMainWindow()
+        }
+        bar.onStartAll = { [weak self] in
+            guard let self else { return }
+            Task { await self.startAll() }
+        }
+        bar.onStopAll = { [weak self] in
+            guard let self else { return }
+            Task { await self.stopAll() }
+        }
+        bar.stateProvider = { [weak self] in
+            guard let self else { return (false, false) }
+            let running = self.statuses.values.contains { $0.state.isRunning }
+            return (running, self.isStartingAll)
+        }
+        bar.setRunning(statuses.values.contains { $0.state.isRunning })
     }
 
     func portIssue(for component: String) -> String? {

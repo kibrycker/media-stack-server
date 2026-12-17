@@ -113,6 +113,11 @@ enum SettingsMigrations {
             object["startComponentsAtLaunch"] = true
             object["launchAtLogin"] = false
         },
+        SettingsMigration(fromVersion: 9) { object in
+            // v10 adds where the app presents itself. Existing installations
+            // keep the Dock, which is the behaviour they have been using.
+            object["interfaceMode"] = InterfaceMode.default.rawValue
+        },
     ]
     }
 }

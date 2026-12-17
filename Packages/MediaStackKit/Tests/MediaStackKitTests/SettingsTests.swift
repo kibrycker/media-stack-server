@@ -611,6 +611,65 @@ final class SettingsTests: XCTestCase {
         XCTAssertEqual(reloaded.mediaDirectories, ["/Users/test/Series"])
     }
 
+    func testInterfaceModeDefaultsToDock() {
+        XCTAssertEqual(AppSettings.defaults().interfaceMode, .dock)
+        XCTAssertEqual(InterfaceMode.default, .dock)
+        XCTAssertEqual(InterfaceMode.allCases, [.dock, .menuBar])
+    }
+
+    func testMigrationV10AddsInterfaceModeAndKeepsValues() throws {
+        // A real v9 file carries the fields that v9 added.
+        var v9 = makeSettingsFile(version: 9, level: "warning")
+        v9["startComponentsAtLaunch"] = false
+        v9["launchAtLogin"] = true
+        v9["proxy"] = [
+            "enabled": false,
+            "server": "",
+            "username": "",
+            "metadataComponents": [String](),
+            "bypassHosts": "",
+        ]
+        try JSONSerialization.data(withJSONObject: v9).write(to: store.fileURL)
+
+        let loaded = try store.load()
+        XCTAssertEqual(loaded.schemaVersion, AppSettings.currentSchemaVersion)
+        XCTAssertEqual(loaded.interfaceMode, .dock)
+        // User values from v9 survive the migration untouched.
+        XCTAssertFalse(loaded.startComponentsAtLaunch)
+        XCTAssertTrue(loaded.launchAtLogin)
+        XCTAssertEqual(loaded.mediaDirectories, ["/Users/test/Series"])
+        XCTAssertEqual(loaded.ports, ["sonarr": 8989])
+
+        // The choice round-trips through a save.
+        var editable = loaded
+        editable.interfaceMode = .menuBar
+        try store.save(editable)
+        let reloaded = try store.load()
+        XCTAssertEqual(reloaded.interfaceMode, .menuBar)
+    }
+
+    func testUnknownInterfaceModeFallsBackToDock() throws {
+        var v10 = makeSettingsFile(version: 10, level: "warning")
+        // Fields added by v9 are present in any real v10 file.
+        v10["startComponentsAtLaunch"] = true
+        v10["launchAtLogin"] = false
+        v10["interfaceMode"] = "floatingHud"
+        v10["proxy"] = [
+            "enabled": false,
+            "server": "",
+            "username": "",
+            "metadataComponents": [String](),
+            "bypassHosts": "",
+        ]
+        try JSONSerialization.data(withJSONObject: v10).write(to: store.fileURL)
+
+        // A value written by a newer app must not fail the load: the classic
+        // Dock behaviour is the safe interpretation.
+        let loaded = try store.load()
+        XCTAssertEqual(loaded.interfaceMode, .dock)
+        XCTAssertEqual(loaded.mediaDirectories, ["/Users/test/Series"])
+    }
+
     func testValidatePathsRejectsMissingDirectoryWhenCreationDisabled() {
         var settings = AppSettings.defaults()
         settings.downloadDirectory = root

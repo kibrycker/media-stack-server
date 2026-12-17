@@ -40,6 +40,10 @@ final class ApplicationRuntime {
     private var settingsStore: SettingsStore?
     private let secrets = KeychainSecretStore()
 
+    /// Menu-bar presence: created lazily so the status item only exists once
+    /// the app is configuring itself, not at static init.
+    lazy var menuBarController = MenuBarController()
+
     private init() {}
 
     var isConfigured: Bool { supervisor != nil }
@@ -76,6 +80,9 @@ final class ApplicationRuntime {
             self.settingsStore = store
             self.settings = settings
             self.layout = layout
+            // Restore the saved presentation mode before the UI settles: a
+            // menu-bar launch must not flash a Dock icon.
+            applyInterfaceMode(settings.interfaceMode)
 
             let registry = ManagedComponentRegistry(
                 fileURL: layout.stateDirectory
@@ -663,6 +670,22 @@ final class ApplicationRuntime {
         SMAppService.openSystemSettingsLoginItems()
     }
 
+    // MARK: - Interface mode
+
+    /// Applies where the app presents itself: the Dock (regular) or the menu
+    /// bar (accessory). Called on save and again at launch, so the restored
+    /// mode matches settings.json without a restart. The window is never
+    /// touched — switching is cosmetic and must not disturb the servers.
+    func applyInterfaceMode(_ mode: InterfaceMode) {
+        let policy: NSApplication.ActivationPolicy = mode == .menuBar ? .accessory : .regular
+        NSApp.setActivationPolicy(policy)
+        menuBarController.isVisible = mode == .menuBar
+        if mode == .menuBar {
+            // Dropping the Dock icon must not drop the open window with it.
+            NSApp.activate(ignoringOtherApps: true)
+        }
+    }
+
     // MARK: - Settings
 
     /// Persists settings and refreshes provisioning. Port and auto-start changes
@@ -744,6 +767,11 @@ final class ApplicationRuntime {
         // turned off in System Settings stays off and keeps being displayed.
         if newSettings.launchAtLogin != previousSettings.launchAtLogin {
             syncLoginItem(to: newSettings.launchAtLogin)
+        }
+        // The interface mode is a pure presentation switch: apply it right
+        // after the save so the user sees the result without a restart.
+        if newSettings.interfaceMode != previousSettings.interfaceMode {
+            applyInterfaceMode(newSettings.interfaceMode)
         }
 
         if let preparation {

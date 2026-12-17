@@ -220,9 +220,26 @@ struct BrowserSettings: Codable, Sendable, Equatable {
     }
 }
 
+/// Where the app presents itself: in the Dock or in the menu bar. Stored as a
+/// raw value so an unknown future value degrades to the default instead of
+/// failing the whole settings file.
+enum InterfaceMode: String, Codable, Sendable, CaseIterable {
+    case dock
+    case menuBar
+
+    static let `default` = InterfaceMode.dock
+
+    init(from decoder: Decoder) throws {
+        let raw = try decoder.singleValueContainer().decode(String.self)
+        // Tolerate a value written by a newer app: anything unrecognised
+        // means the classic Dock behaviour instead of failing the load.
+        self = InterfaceMode(rawValue: raw) ?? .default
+    }
+}
+
 /// Persisted application settings. Secrets never live here; they are stored in Keychain.
 struct AppSettings: Codable, Sendable, Equatable {
-    static let currentSchemaVersion = 9
+    static let currentSchemaVersion = 10
 
     var schemaVersion: Int
     var mediaDirectories: [String]
@@ -237,6 +254,9 @@ struct AppSettings: Codable, Sendable, Equatable {
     /// Intent to register the app as a login item. The system registration is
     /// the source of truth for the actual state and is shown separately.
     var launchAtLogin: Bool
+    /// Where the app lives: the Dock (default) or the menu bar. Applied on
+    /// save, not on the next launch.
+    var interfaceMode: InterfaceMode
     var logging: LoggingSettings
     var updates: UpdateSettings
     var network: NetworkSettings
@@ -252,6 +272,7 @@ struct AppSettings: Codable, Sendable, Equatable {
         autoStart: [String: Bool] = [:],
         startComponentsAtLaunch: Bool = true,
         launchAtLogin: Bool = false,
+        interfaceMode: InterfaceMode = .default,
         logging: LoggingSettings = LoggingSettings(),
         updates: UpdateSettings = UpdateSettings(),
         network: NetworkSettings = NetworkSettings(),
@@ -266,6 +287,7 @@ struct AppSettings: Codable, Sendable, Equatable {
         self.autoStart = autoStart
         self.startComponentsAtLaunch = startComponentsAtLaunch
         self.launchAtLogin = launchAtLogin
+        self.interfaceMode = interfaceMode
         self.logging = logging
         self.updates = updates
         self.network = network

@@ -10,6 +10,11 @@ struct MyApp: App {
     var body: some Scene {
         Window(model.localization[.appName], id: "main") {
             ContentView(model: model)
+                .onAppear {
+                    // The menu-bar item raises the window through the same
+                    // SwiftUI command the Settings menu uses.
+                    model.openMainWindow = { openWindow(id: "main") }
+                }
         }
         .commands {
             CommandGroup(after: .appInfo) {

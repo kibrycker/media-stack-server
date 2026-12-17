@@ -91,6 +91,21 @@ struct SettingsView: View {
             Text(model.localization[.settingsLaunchAtLoginHint])
                 .font(.caption)
                 .foregroundStyle(.secondary)
+
+            LabeledContent(model.localization[.settingsInterfaceMode]) {
+                Picker("", selection: $model.settingsDraft.interfaceMode) {
+                    Text(model.localization[.settingsInterfaceModeDock])
+                        .tag(InterfaceMode.dock)
+                    Text(model.localization[.settingsInterfaceModeMenuBar])
+                        .tag(InterfaceMode.menuBar)
+                }
+                .labelsHidden()
+                .frame(maxWidth: 180)
+                .accessibilityLabel(Text(model.localization[.settingsInterfaceMode]))
+            }
+            Text(model.localization[.settingsInterfaceModeHint])
+                .font(.caption)
+                .foregroundStyle(.secondary)
             loginItemStatusRow
         }
     }
