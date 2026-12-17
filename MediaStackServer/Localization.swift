@@ -134,6 +134,10 @@ enum L10nKey: String, CaseIterable {
     case loginItemInstallHint
     case menuBarOpenWindow
     case menuBarQuit
+    case menuBarStatusStarting
+    case menuBarStatusAllRunning
+    case menuBarStatusSomeStopped
+    case menuBarStatusProblems
     case settingsInterfaceMode
     case settingsInterfaceModeDock
     case settingsInterfaceModeMenuBar
@@ -509,6 +513,10 @@ final class Localization {
         ),
         .menuBarOpenWindow: ("Открыть окно", "Open window"),
         .menuBarQuit: ("Завершить", "Quit"),
+        .menuBarStatusStarting: ("Запуск или остановка серверов…", "Starting or stopping servers…"),
+        .menuBarStatusAllRunning: ("Все серверы запущены", "All servers running"),
+        .menuBarStatusSomeStopped: ("Не все серверы запущены", "Not all servers running"),
+        .menuBarStatusProblems: ("Есть проблемы с компонентами", "Some components have problems"),
         .settingsInterfaceMode: ("Режим приложения", "App mode"),
         .settingsInterfaceModeDock: ("Dock", "Dock"),
         .settingsInterfaceModeMenuBar: ("Строка меню", "Menu bar"),

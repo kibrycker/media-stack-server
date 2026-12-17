@@ -304,8 +304,19 @@ final class AppModel {
     func refreshStatuses() async {
         let updated = await runtime.allStatuses()
         statuses = Dictionary(uniqueKeysWithValues: updated.map { ($0.id, $0) })
-        runtime.menuBarController.setRunning(
-            statuses.values.contains { $0.state.isRunning }
+        runtime.menuBarController.refresh(menuBarStatus)
+    }
+
+    /// Snapshot for the menu-bar indicator: running out of the full component
+    /// list, with crashed/unavailable ones separated so they read red.
+    private var menuBarStatus: MenuBarStatus {
+        let states = statuses.values.map(\.state)
+        let transitional = states.contains { $0 == .starting || $0 == .stopping }
+        return MenuBarStatus(
+            running: states.filter { $0.isRunning }.count,
+            total: components.count,
+            problems: states.filter { $0 == .crashed || $0 == .unavailable }.count,
+            busy: isStartingAll || transitional
         )
     }
 
@@ -480,11 +491,9 @@ final class AppModel {
             Task { await self.stopAll() }
         }
         bar.stateProvider = { [weak self] in
-            guard let self else { return (false, false) }
-            let running = self.statuses.values.contains { $0.state.isRunning }
-            return (running, self.isStartingAll)
+            self?.menuBarStatus ?? .empty
         }
-        bar.setRunning(statuses.values.contains { $0.state.isRunning })
+        bar.refresh(menuBarStatus)
     }
 
     func portIssue(for component: String) -> String? {
