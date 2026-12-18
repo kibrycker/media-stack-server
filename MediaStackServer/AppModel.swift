@@ -302,6 +302,9 @@ final class AppModel {
     }
 
     func refreshStatuses() async {
+        // SwiftUI can reset the activation policy at any time; the status
+        // refresh doubles as a heartbeat that puts menu-bar mode back.
+        runtime.enforceInterfaceMode()
         let updated = await runtime.allStatuses()
         statuses = Dictionary(uniqueKeysWithValues: updated.map { ($0.id, $0) })
         runtime.menuBarController.refresh(menuBarStatus)

@@ -111,18 +111,29 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     /// colour is the state — red when something crashed, green when everything
     /// runs, yellow otherwise — and while a start/stop is in flight it blinks
     /// between that colour and grey.
+    ///
+    /// The colour is baked into the image: `contentTintColor` is ignored by
+    /// status-bar buttons, so the glyph is drawn and filled with the state
+    /// colour via source-atop compositing.
     private func updateIcon() {
         guard let button = statusItem.button else { return }
-        let image = NSImage(
+        button.image = tintedIcon(currentTint())
+        button.title = ""
+        button.toolTip = tooltipText()
+    }
+
+    private func tintedIcon(_ color: NSColor) -> NSImage {
+        let configuration = NSImage.SymbolConfiguration(pointSize: 14, weight: .medium)
+        guard let symbol = NSImage(
             systemSymbolName: "server.rack",
             accessibilityDescription: localization[.appSubtitle]
-        )
-        image?.isTemplate = true
-        button.image = image
-        button.imagePosition = .imageLeading
-        button.title = ""
-        button.contentTintColor = currentTint()
-        button.toolTip = tooltipText()
+        )?.withSymbolConfiguration(configuration) else { return NSImage() }
+        return NSImage(size: symbol.size, flipped: false) { rect in
+            symbol.draw(in: rect)
+            color.set()
+            rect.fill(using: .sourceAtop)
+            return true
+        }
     }
 
     private func stateColor() -> NSColor {
