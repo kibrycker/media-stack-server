@@ -1095,27 +1095,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        guard ApplicationRuntime.shared.appliedInterfaceMode == .menuBar else { return }
         // SwiftUI sets up its scenes after this callback and can force the
-        // regular policy back; assert once now and once on the next runloop
-        // turn, after its setup has run.
+        // regular policy back; assert once now, once on the next runloop turn
+        // and once a beat later, after its setup has settled.
         ApplicationRuntime.shared.enforceInterfaceMode()
         DispatchQueue.main.async {
             ApplicationRuntime.shared.enforceInterfaceMode()
         }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
+            ApplicationRuntime.shared.enforceInterfaceMode()
+        }
+        guard ApplicationRuntime.shared.appliedInterfaceMode == .menuBar else { return }
         startSuppressingMainWindow()
     }
 
     /// The Dock icon must not come back when the app is activated — SwiftUI
     /// may reset the policy at any point during its scene handling.
     func applicationDidBecomeActive(_ notification: Notification) {
-        enforceSavedMode()
+        ApplicationRuntime.shared.enforceInterfaceMode()
     }
 
     private func enforceSavedMode() {
-        let runtime = ApplicationRuntime.shared
-        guard runtime.appliedInterfaceMode == .menuBar else { return }
-        runtime.enforceInterfaceMode()
+        ApplicationRuntime.shared.enforceInterfaceMode()
     }
 
     /// Hides the main window the moment it tries to appear, without waiting
@@ -1134,11 +1135,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 guard let self else { return }
                 if self.mainWindowSuppressed {
                     NSApp.windows.forEach(self.hideIfMainWindow)
-                } else {
-                    // The window opened: SwiftUI may have reset the policy
-                    // while creating it — put the Dock icon back in its place.
-                    self.enforceSavedMode()
                 }
+                // Whether the window is being hidden or opened, SwiftUI may
+                // have just reset the activation policy — put it back.
+                self.enforceSavedMode()
             }
         }
     }

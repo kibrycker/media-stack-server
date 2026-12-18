@@ -27,6 +27,13 @@
 	<key>NSHighResolutionCapable</key>
 	<true/>
 
+	<!-- The process is born as a menu-bar (accessory) app: in menu-bar mode
+	     the Dock icon never exists, not even for a frame at launch — removing
+	     it later is always visible as a flash. Dock mode switches back to
+	     .regular in applicationWillFinishLaunching. -->
+	<key>LSUIElement</key>
+	<true/>
+
 	<!-- Sparkle 2 application updates. The release script substitutes both
 	     values; local builds leave them empty and do not start the updater. -->
 	<key>SUFeedURL</key>
