@@ -318,6 +318,38 @@ final class ApplicationRuntime {
         try await supervisor.restart(id)
     }
 
+    // MARK: - Data reset
+
+    /// Deletes one component's own data — config, data, cache, its provisioning
+    /// secrets and its ledger progress — so the next start provisions it from
+    /// scratch (proposal.md).
+    ///
+    /// The component must be stopped. The check runs after the user's
+    /// confirmation and covers the design's race: nothing may hold files open
+    /// while the directories are deleted (design.md, decision 3). No auto-stop
+    /// happens here — the UI disables the action instead.
+    func resetComponentData(_ id: ComponentID) async throws {
+        guard let layout, let provisioning else {
+            throw MediaStackError.componentUnavailable(
+                component: id.rawValue,
+                reason: MSLocalization.text(
+                    "приложение ещё не настроено",
+                    "the app is not configured yet"
+                )
+            )
+        }
+        let status = await status(for: id)
+        guard status.state == .stopped, status.pid == nil else {
+            throw ComponentResetError.notStopped(id: id.rawValue)
+        }
+        let resetter = ComponentResetter(
+            layout: layout,
+            secrets: secrets,
+            ledger: provisioning
+        )
+        try await resetter.reset(id)
+    }
+
     /// Installed version from the managed layer, or the bundle catalog version.
     func version(for id: ComponentID) -> String? {
         if let managed = managedRegistry?.installation(for: id) { return managed.version }

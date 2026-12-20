@@ -38,6 +38,7 @@ struct ComponentsView: View {
 private struct ComponentRow: View {
     @Bindable var model: AppModel
     let manifest: ComponentManifest
+    @State private var confirmingDataReset = false
 
     var body: some View {
         let status = model.status(for: manifest.componentID)
@@ -119,12 +120,38 @@ private struct ComponentRow: View {
                 Button(model.localization[.actionShowLog]) {
                     model.showLog(for: manifest.componentID)
                 }
+                if manifest.id == "jellyfin" {
+                    // The operation is destructive and starts from Jellyfin;
+                    // other components get their buttons later (proposal.md).
+                    let resetAllowed = !busy && status.state == .stopped
+                    Button(model.localization[.actionResetData]) {
+                        confirmingDataReset = true
+                    }
+                    .disabled(!resetAllowed)
+                    .help(
+                        resetAllowed
+                            ? model.localization[.componentsResetConfirmMessage]
+                            : model.localization[.componentsResetNeedsStop]
+                    )
+                }
                 if busy {
                     ProgressView().controlSize(.small)
                 }
             }
             .buttonStyle(.bordered)
             .controlSize(.small)
+            .confirmationDialog(
+                model.localization.format(.componentsResetConfirmTitle, manifest.displayName),
+                isPresented: $confirmingDataReset,
+                titleVisibility: .visible
+            ) {
+                Button(model.localization[.actionResetData], role: .destructive) {
+                    Task { await model.resetData(manifest.componentID) }
+                }
+                Button(model.localization[.actionCancel], role: .cancel) {}
+            } message: {
+                Text(model.localization[.componentsResetConfirmMessage])
+            }
         }
         .padding(.vertical, 2)
         .accessibilityElement(children: .contain)

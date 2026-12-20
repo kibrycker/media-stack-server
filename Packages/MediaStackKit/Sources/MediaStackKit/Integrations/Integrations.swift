@@ -491,10 +491,23 @@ struct IntegrationInspector: Sendable {
                 "Seerr is set to port \(port), expected \(expected)"
             ))
         }
-        guard settings["apiKey"]?.stringValue?.isEmpty == false else {
+        guard let jellyfinKey = settings["apiKey"]?.stringValue,
+              !jellyfinKey.isEmpty else {
             return .broken(MSLocalization.text(
                 "Seerr не получил API-ключ Jellyfin",
                 "Seerr did not receive the Jellyfin API key"
+            ))
+        }
+        // The key must still be accepted by the server: a Jellyfin data reset
+        // leaves a syntactically valid key that the new server rejects with
+        // 401, which the presence checks above cannot see.
+        let jellyfin = JellyfinClient(
+            port: preparation.port(for: ComponentID("jellyfin"))
+        )
+        guard try await jellyfin.isAPIKeyValid(jellyfinKey) else {
+            return .broken(MSLocalization.text(
+                "Seerr использует устаревший API-ключ Jellyfin — нажмите «Починить»",
+                "Seerr holds a stale Jellyfin API key — press “Repair”"
             ))
         }
         guard client.isInitialized() else {

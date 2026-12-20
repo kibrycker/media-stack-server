@@ -14,14 +14,30 @@ final class StubHTTPServer: @unchecked Sendable {
         _ headers: [String: String]
     ) -> (status: Int, body: String)
 
-    private let handler: Handler
+    /// Variant that also sees the request body, for routes whose contract
+    /// depends on it (Seerr's login, for example, rejects a body that carries
+    /// a hostname once one is configured).
+    typealias BodyHandler = @Sendable (
+        _ method: String,
+        _ path: String,
+        _ headers: [String: String],
+        _ body: String
+    ) -> (status: Int, body: String)
+
+    private let handler: BodyHandler
     private let listener: NWListener
     private let queue = DispatchQueue(label: "StubHTTPServer")
     private let lock = NSLock()
     private var connections: [ObjectIdentifier: NWConnection] = [:]
 
-    init(handler: @escaping Handler) throws {
-        self.handler = handler
+    convenience init(handler: @escaping Handler) throws {
+        try self.init(bodyHandler: { method, path, headers, _ in
+            handler(method, path, headers)
+        })
+    }
+
+    init(bodyHandler: @escaping BodyHandler) throws {
+        self.handler = bodyHandler
         self.listener = try NWListener(using: .tcp, on: .any)
     }
 
@@ -103,7 +119,11 @@ final class StubHTTPServer: @unchecked Sendable {
                     return
                 }
 
-                let response = self.handler(method, path, headers)
+                let body = String(
+                    data: buffer[bodyStart..<(bodyStart + contentLength)],
+                    encoding: .utf8
+                ) ?? ""
+                let response = self.handler(method, path, headers, body)
                 self.respond(connection, status: response.status, body: response.body)
                 return
             }

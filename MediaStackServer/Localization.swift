@@ -65,6 +65,11 @@ enum L10nKey: String, CaseIterable {
     case componentsLastError
     case componentsNoError
     case componentsEmpty
+    case actionResetData
+    case componentsResetNeedsStop
+    case componentsResetConfirmTitle
+    case componentsResetConfirmMessage
+    case componentsResetDone
 
     case settingsTitle
     case settingsGeneral
@@ -346,6 +351,20 @@ final class Localization {
         .componentsLastError: ("Последняя ошибка", "Last error"),
         .componentsNoError: ("Ошибок нет", "No errors"),
         .componentsEmpty: ("В каталоге нет компонентов", "The catalog has no components"),
+        .actionResetData: ("Сбросить данные", "Reset data"),
+        .componentsResetNeedsStop: (
+            "Чтобы сбросить данные, сначала остановите компонент",
+            "Stop the component before resetting its data"
+        ),
+        .componentsResetConfirmTitle: ("Сбросить данные «%@»?", "Reset data of “%@”?"),
+        .componentsResetConfirmMessage: (
+            "База, настройки и пользователи Jellyfin будут удалены безвозвратно. Медиатека и каталог загрузок не пострадают. Следующий запуск настроит компонент заново.",
+            "Jellyfin's database, settings and users will be permanently deleted. The media library and downloads are unaffected. The next start will set the component up again."
+        ),
+        .componentsResetDone: (
+            "Данные компонента сброшены",
+            "Component data has been reset"
+        ),
 
         .settingsTitle: ("Настройки", "Settings"),
         .settingsGeneral: ("Общие", "General"),

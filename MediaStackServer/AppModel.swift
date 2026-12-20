@@ -386,6 +386,24 @@ final class AppModel {
         }
     }
 
+    /// Irreversible: deletes the component's data after the view has asked for
+    /// explicit confirmation. The runtime re-checks that it is stopped.
+    func resetData(_ id: ComponentID) async {
+        guard !busy.contains(id) else { return }
+        busy.insert(id)
+        defer { busy.remove(id) }
+        do {
+            try await runtime.resetComponentData(id)
+            // The old provisioning outcome no longer describes the component:
+            // it is unconfigured again and the next start will set it up.
+            lastOutcomes.removeValue(forKey: id)
+            await refreshStatuses()
+            notice = Notice(kind: .success, text: localization[.componentsResetDone])
+        } catch {
+            notice = Notice(kind: .error, text: error.localizedDescription)
+        }
+    }
+
     func startAll() async {
         guard !isStartingAll else { return }
         isStartingAll = true

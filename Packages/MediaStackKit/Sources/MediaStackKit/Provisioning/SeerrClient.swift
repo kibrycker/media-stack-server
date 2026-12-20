@@ -77,34 +77,105 @@ struct SeerrClient: Sendable {
 
     /// Signs in with the Jellyfin admin account. This creates Seerr's initial
     /// admin user and stores a Jellyfin API key inside Seerr.
+    ///
+    /// `hostname` must be `nil` when Seerr already has a host configured: the
+    /// route rejects a second sign-in with `Jellyfin hostname already
+    /// configured` as soon as `settings.jellyfin.ip` is set *and* the body
+    /// carries a host.
     func loginWithJellyfin(
+        hostname: String?,
+        port: Int,
+        username: String,
+        password: String
+    ) async throws {
+        var body: [String: JSONValue] = [
+            "username": .string(username),
+            "password": .string(password),
+            "port": .number(Double(port)),
+            "useSsl": .bool(false),
+            "urlBase": .string(""),
+            // Seerr validates this as a number even though the UI sends
+            // the enum name; 2 is `MediaServerType.JELLYFIN`.
+            "serverType": .number(2),
+            "email": .string("\(username)@mediastack.local"),
+        ]
+        if let hostname {
+            body["hostname"] = .string(hostname)
+        }
+        let result = try await client.request(
+            "POST",
+            path: "/api/v1/auth/jellyfin",
+            headers: ["Content-Type": "application/json"],
+            body: try JSONEncoder().encode(JSONValue.object(body))
+        )
+        guard result.isSuccess else {
+            throw SeerrError.loginFailed(result.text())
+        }
+    }
+
+    /// Re-binds Seerr to a rebuilt Jellyfin server after a data reset.
+    ///
+    /// Logging in again is not enough on its own: Seerr rejects a sign-in
+    /// while `settings.jellyfin.ip` is set (`Jellyfin hostname already
+    /// configured`), and only its *unconfigured* branch rewrites the stored
+    /// API key and re-binds the admin user to the new Jellyfin account id.
+    /// So the media server is detached first (`MediaServerType.NOT_CONFIGURED`
+    /// is 4), reconfigured through that branch, and the host restored
+    /// afterwards — the branch takes the host from the login body, which the
+    /// guard forbids, so it clears `ip` otherwise.
+    func reconfigureJellyfin(
         hostname: String,
         port: Int,
         username: String,
         password: String
     ) async throws {
-        let result = try await client.request(
-            "POST",
-            path: "/api/v1/auth/jellyfin",
-            headers: ["Content-Type": "application/json"],
-            body: try JSONEncoder().encode(
-                JSONValue.object([
-                    "username": .string(username),
-                    "password": .string(password),
-                    "hostname": .string(hostname),
-                    "port": .number(Double(port)),
-                    "useSsl": .bool(false),
-                    "urlBase": .string(""),
-                    // Seerr validates this as a number even though the UI sends
-                    // the enum name; 2 is `MediaServerType.JELLYFIN`.
-                    "serverType": .number(2),
-                    "email": .string("\(username)@mediastack.local"),
-                ])
+        guard let apiKey = apiKey() else { throw SeerrError.apiKeyMissing }
+        let configured = try jellyfinSettings()?["ip"]?.stringValue?.isEmpty == false
+        if configured {
+            try await updateMain(
+                .object(["mediaServerType": .number(4)]), // NOT_CONFIGURED
+                apiKey: apiKey
             )
-        )
-        guard result.isSuccess else {
-            throw SeerrError.loginFailed(result.text())
+            do {
+                try await loginWithJellyfin(
+                    hostname: nil,
+                    port: port,
+                    username: username,
+                    password: password
+                )
+            } catch {
+                // Do not leave Seerr half-detached when the sign-in fails.
+                try? await updateMain(
+                    .object(["mediaServerType": .number(2)]), // JELLYFIN
+                    apiKey: apiKey
+                )
+                throw error
+            }
+        } else {
+            try await loginWithJellyfin(
+                hostname: hostname,
+                port: port,
+                username: username,
+                password: password
+            )
         }
+        // The reconfigure branch wrote `ip` as empty; put the real host back
+        // so Seerr keeps addressing Jellyfin (and our link check sees it).
+        if try jellyfinSettings()?["ip"]?.stringValue?.isEmpty != false {
+            _ = try await post(
+                "/api/v1/settings/jellyfin",
+                body: .object([
+                    "ip": .string(hostname),
+                    "port": .number(Double(port)),
+                    "urlBase": .string(""),
+                    "useSsl": .bool(false),
+                ]),
+                apiKey: apiKey
+            )
+        }
+        // Library ids belong to the old Jellyfin database; rebuild the list
+        // from the live server so the scanner does not chase dead ids.
+        try await syncJellyfinLibraries(apiKey: apiKey)
     }
 
     /// Finishes the part of Seerr's first-run wizard that its API login leaves

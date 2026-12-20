@@ -575,8 +575,22 @@ struct ProvisioningPlan: Sendable {
                 dataDirectory: context.layout.dataDirectory(id)
             )
             let jellyfinSettings = try client.jellyfinSettings()
-            let configured = jellyfinSettings?["ip"]?.stringValue?.isEmpty == false
-            if !configured {
+            let host = jellyfinSettings?["ip"]?.stringValue ?? ""
+            let storedKey = jellyfinSettings?["apiKey"]?.stringValue ?? ""
+            // A Jellyfin data reset rebuilds the server's keys while Seerr's
+            // section still looks configured: the IP and a syntactically valid
+            // key remain, but the server answers 401. Validate the stored key
+            // against the live server and log in again when it was rejected,
+            // so the link converges instead of staying silently dead.
+            var stale = host.isEmpty || storedKey.isEmpty
+            if !stale {
+                let jellyfin = JellyfinClient(
+                    port: preparation.port(for: ComponentID("jellyfin"))
+                )
+                let accepted = try await jellyfin.isAPIKeyValid(storedKey)
+                stale = !accepted
+            }
+            if stale {
                 guard let password = try preparation.secrets.value(
                     ProvisioningSecretKey.jellyfinAdminPassword
                 ) else {
@@ -585,7 +599,12 @@ struct ProvisioningPlan: Sendable {
                         "Jellyfin admin password was not found"
                     ))
                 }
-                try await client.loginWithJellyfin(
+                // A plain login is rejected while Seerr still has a host
+                // configured and, even past that guard, would keep the old
+                // key; `reconfigureJellyfin` detaches the media server first
+                // so the sign-in rewrites the key, the admin binding and the
+                // library list.
+                try await client.reconfigureJellyfin(
                     hostname: "127.0.0.1",
                     port: preparation.port(for: ComponentID("jellyfin")),
                     username: ProvisioningAccount.jellyfinUsername,

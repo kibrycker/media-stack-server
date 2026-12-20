@@ -28,6 +28,22 @@ enum ProvisioningSecretKey {
         seerrAPIKey,
         solverProxyPassword,
     ]
+
+    /// Keys created while provisioning `id` and deleted together with its data.
+    ///
+    /// A deliberate whitelist, not a prefix match (design.md, decision 6):
+    /// shared keys — `servarrPassword`, `solverProxyPassword` — serve several
+    /// components and are never returned, because deleting them would break the
+    /// neighbours. Components without an entry yet have no disposable secrets
+    /// of their own.
+    static func owned(by id: ComponentID) -> [String] {
+        switch id.rawValue {
+        case "jellyfin":
+            [jellyfinAdminPassword, jellyfinAPIKey]
+        default:
+            []
+        }
+    }
 }
 
 /// Accounts created automatically for components whose web UI requires a
