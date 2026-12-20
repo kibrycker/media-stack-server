@@ -306,6 +306,7 @@ final class ApplicationRuntime {
         if Self.servarrComponents.contains(id.rawValue) {
             await provisionLANAuthentication(exposed: [id.rawValue])
         }
+        await convergePendingSteps(of: id)
     }
 
     func stopComponent(_ id: ComponentID) async throws {
@@ -316,6 +317,23 @@ final class ApplicationRuntime {
     func restartComponent(_ id: ComponentID) async throws {
         guard let supervisor else { throw MediaStackError.notRunning(id.rawValue) }
         try await supervisor.restart(id)
+        // A restart is a start too: steps reset while the component was down
+        // (a changed media directory, a reset component) must run now instead
+        // of waiting for «Start all» or an app restart.
+        await convergePendingSteps(of: id)
+    }
+
+    /// Runs whatever provisioning steps the component still has pending once
+    /// it reports running, so a setting changed while it was stopped reaches
+    /// it on this start (media-directory-reapply: «настройка применяется при
+    /// следующем запуске этого компонента»).
+    private func convergePendingSteps(of id: ComponentID) async {
+        guard let provisioning, let supervisor else { return }
+        let outcome = await provisioning.provision(id) { candidate in
+            await supervisor.status(for: candidate).state.isRunning
+        }
+        lastOutcomes.merge([id: outcome]) { _, new in new }
+        await refreshLANBindings()
     }
 
     // MARK: - Data reset

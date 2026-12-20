@@ -21,6 +21,31 @@ private final class FolderCreations: @unchecked Sendable {
     }
 }
 
+/// Records folders attached to an existing library: after the media directory
+/// changes, the repair must extend the library that keeps the old path instead
+/// of creating a second library with the same name.
+private final class PathAdds: @unchecked Sendable {
+    private let lock = NSLock()
+    private var records: [(name: String, path: String)] = []
+
+    func record(_ body: String) {
+        guard let data = body.data(using: .utf8),
+              let object = try? JSONSerialization.jsonObject(with: data)
+                  as? [String: Any],
+              let name = object["name"] as? String,
+              let path = object["path"] as? String else { return }
+        lock.lock()
+        records.append((name: name, path: path))
+        lock.unlock()
+    }
+
+    var all: [(name: String, path: String)] {
+        lock.lock()
+        defer { lock.unlock() }
+        return records
+    }
+}
+
 final class JellyfinLibraryTests: XCTestCase {
     private var root: URL!
 
@@ -188,6 +213,36 @@ final class JellyfinLibraryTests: XCTestCase {
         )
     }
 
+    /// The media directory changed: the library named `Movies` still points at
+    /// the old folder. The new folder must be added to that library — not
+    /// skipped because the name exists, and not served by a second `Movies`.
+    func testRepairAddsTheFolderToTheLibraryWithTheSameName() async throws {
+        let media = mediaPath
+        let creations = FolderCreations()
+        let adds = PathAdds()
+        let outcome = await repair(
+            existing: [
+                ["Name": "Movies", "Locations": ["/previous/Movies"]],
+                ["Name": "Сериалы", "Locations": ["\(media)/TV"]],
+            ],
+            creations: creations,
+            pathAdds: adds
+        )
+        XCTAssertEqual(outcome, .completed(executed: 1))
+        XCTAssertEqual(
+            creations.total,
+            0,
+            "a library with this name already exists; a second one must not appear"
+        )
+        XCTAssertEqual(adds.all.count, 1, "the existing library gets the folder")
+        XCTAssertEqual(adds.all.first?.name, "Movies")
+        XCTAssertEqual(
+            adds.all.first?.path,
+            "\(media)/Movies",
+            "the library must point at the new media directory"
+        )
+    }
+
     /// The state of a Mac whose Jellyfin data was copied over while the
     /// Keychain stayed behind: the stored admin password is rejected, and a
     /// bare `HTTP 401` would tell the user nothing about what to do.
@@ -259,11 +314,12 @@ final class JellyfinLibraryTests: XCTestCase {
     /// how many libraries it tried to create.
     private func repair(
         existing: [[String: Any]],
-        creations: FolderCreations
+        creations: FolderCreations,
+        pathAdds: PathAdds? = nil
     ) async -> ProvisioningOutcome {
         do {
             let body = Self.json(existing)
-            let server = try StubHTTPServer { [creations] method, path, _ in
+            let server = try StubHTTPServer(bodyHandler: { [creations, pathAdds] method, path, _, requestBody in
                 switch (method, path) {
                 case ("GET", "/System/Info"):
                     return (200, "{}")
@@ -272,10 +328,13 @@ final class JellyfinLibraryTests: XCTestCase {
                 case ("POST", "/Library/VirtualFolders"):
                     creations.record()
                     return (204, "")
+                case ("POST", "/Library/VirtualFolders/Paths"):
+                    pathAdds?.record(requestBody)
+                    return (204, "")
                 default:
                     return (404, "")
                 }
-            }
+            })
             defer { server.stop() }
             let port = try server.start()
             let secrets = makeSecrets()

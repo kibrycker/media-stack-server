@@ -204,8 +204,11 @@ struct JellyfinClient: Sendable {
         return try result.json().arrayValue ?? []
     }
 
-    /// Adds a library unless its name already exists or one of the requested
-    /// paths is already indexed by an existing library. Repeating the call is a
+    /// Adds a library unless one of the requested paths is already indexed by
+    /// an existing library. When a library with this name exists but does not
+    /// index the folder — the media directory changed while the old library
+    /// keeps its old path — the folder is added to that library instead of
+    /// creating a second library with the same name. Repeating the call is a
     /// no-op on the server side as well.
     @discardableResult
     func ensureLibrary(
@@ -215,9 +218,6 @@ struct JellyfinClient: Sendable {
         apiKey: String
     ) async throws -> Bool {
         let existing = try await libraries(apiKey: apiKey)
-        if existing.contains(where: { $0["Name"]?.stringValue == name }) {
-            return false
-        }
         let locations = existing.flatMap(\.libraryLocations)
         if paths.contains(where: {
             JellyfinLibraryCoverage.covers(locations: locations, path: $0)
@@ -225,6 +225,16 @@ struct JellyfinClient: Sendable {
             // A library under another name already serves this folder; adding
             // one more would only duplicate the content in the Jellyfin UI.
             return false
+        }
+        if existing.contains(where: { $0["Name"]?.stringValue == name }) {
+            // Same name, new folder: point the existing library at the folder
+            // rather than creating a duplicate-named library. The server adds
+            // the path unconditionally, so the coverage check above must have
+            // ruled out that any library already indexes it.
+            for path in paths {
+                try await addLibraryPath(name: name, path: path, apiKey: apiKey)
+            }
+            return true
         }
         var query = [
             URLQueryItem(name: "name", value: name),
@@ -246,6 +256,33 @@ struct JellyfinClient: Sendable {
             throw HTTPError.status(code: result.status, body: result.text())
         }
         return true
+    }
+
+    /// Points an existing virtual folder at one more folder. Jellyfin appends
+    /// the path even when it is already there, so the caller must have checked
+    /// that the library does not index it yet.
+    private func addLibraryPath(
+        name: String,
+        path: String,
+        apiKey: String
+    ) async throws {
+        let body = try JSONSerialization.data(withJSONObject: [
+            "name": name,
+            "path": path,
+        ])
+        let result = try await client.request(
+            "POST",
+            path: "/Library/VirtualFolders/Paths",
+            query: [URLQueryItem(name: "refreshLibrary", value: "true")],
+            headers: [
+                "Authorization": authHeader(token: apiKey),
+                "Content-Type": "application/json",
+            ],
+            body: body
+        )
+        guard result.isSuccess else {
+            throw HTTPError.status(code: result.status, body: result.text())
+        }
     }
 
     func systemConfiguration(apiKey: String) async throws -> JSONValue {

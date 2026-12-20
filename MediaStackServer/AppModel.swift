@@ -356,6 +356,7 @@ final class AppModel {
         defer { busy.remove(id) }
         do {
             try await runtime.startComponent(id)
+            noteRuntimeOutcome(for: id)
             await refreshStatuses()
         } catch {
             notice = Notice(kind: .error, text: error.localizedDescription)
@@ -380,10 +381,19 @@ final class AppModel {
         defer { busy.remove(id) }
         do {
             try await runtime.restartComponent(id)
+            noteRuntimeOutcome(for: id)
             await refreshStatuses()
         } catch {
             notice = Notice(kind: .error, text: error.localizedDescription)
         }
+    }
+
+    /// Surfaces the provisioning result the runtime produced while starting or
+    /// restarting one component (pending steps converge on start), so the
+    /// Components tab shows what actually happened to it.
+    private func noteRuntimeOutcome(for id: ComponentID) {
+        guard let outcome = runtime.lastOutcomes[id] else { return }
+        lastOutcomes[id] = outcome
     }
 
     /// Irreversible: deletes the component's data after the view has asked for
