@@ -85,6 +85,23 @@
    Исправлено: после старта и перезапуска выполняются оставшиеся шаги
    компонента (`convergePendingSteps`), исход попадает на вкладку
    «Компоненты».
+3. **Шаг выполнялся в секунду старта компонента и падал без повтора.**
+   Хронология запуска Sonarr 21.12: процесс поднят в 18:55:30, попытка
+   `sonarr.root-folder` записана в ту же секунду (`lastAttemptAt =
+   15:55:30Z`), а Sonarr открыл порт только в 18:55:32
+   (`Now listening on: http://127.0.0.1:8989`) — шаг получил
+   `Could not connect to the server.` и ошибка навсегда осталась в журнале:
+   движок делает ровно одну попытку. Точная причина, почему шаг стартовал
+   раньше готовности API, из логов не восстанавливается (все пути сначала
+   ждут health-check `/ping`), но сама гонка задокументирована секундами
+   выше. Исправлено: `HTTPError.connectionFailed` выделяет отказ соединения
+   (URLError `.cannotConnectToHost`/`.networkConnectionLost`), а
+   `ProvisioningEngine.provision` повторяет шаг с задержкой 2 с, пока
+   компонент проходит проверку готовности и не исчерпан бюджет (14 повторов,
+   ~30 с); ошибка фиксируется в журнале только после исчерпания бюджета.
+   Покрыто тестами `testConnectionFailureIsRetriedUntilTheComponentAcceptsRequests`,
+   `testConnectionFailureIsRecordedAfterTheRetryBudget`,
+   `testConnectionFailureStopsRetryingWhenTheComponentIsNotReady`.
 
 ## Testing
 

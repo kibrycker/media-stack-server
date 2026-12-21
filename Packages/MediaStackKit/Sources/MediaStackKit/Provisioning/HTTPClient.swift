@@ -20,6 +20,11 @@ struct HTTPResult: Sendable {
 enum HTTPError: Error, LocalizedError, Equatable {
     case invalidURL(String)
     case transport(String)
+    /// The component's API refused the connection — typically the process has
+    /// just started and its listener is not up yet. Provisioning retries these
+    /// instead of failing the step on the first attempt (media-directory-reapply,
+    /// defect 3).
+    case connectionFailed(String)
     case status(code: Int, body: String)
     case decoding(String)
 
@@ -30,7 +35,8 @@ enum HTTPError: Error, LocalizedError, Equatable {
                 "Некорректный URL: \(url)",
                 "Invalid URL: \(url)"
             )
-        case let .transport(message): return message
+        case let .transport(message), let .connectionFailed(message):
+            return message
         case let .status(code, body):
             let trimmed = body.count > 400 ? String(body.prefix(400)) + "…" : body
             return "HTTP \(code): \(trimmed)"
@@ -120,10 +126,23 @@ struct HTTPClient: Sendable {
             return HTTPResult(status: http.statusCode, headers: headers, body: data)
         } catch let error as HTTPError {
             throw error
+        } catch let error as URLError {
+            if Self.connectionFailureCodes.contains(error.code) {
+                throw HTTPError.connectionFailed(error.localizedDescription)
+            }
+            throw HTTPError.transport(error.localizedDescription)
         } catch {
             throw HTTPError.transport(error.localizedDescription)
         }
     }
+
+    /// URLError codes that mean "nothing is listening right now". A component
+    /// that is still booting refuses connections for a moment; that is a
+    /// transient condition, not a broken configuration.
+    private static let connectionFailureCodes: Set<URLError.Code> = [
+        .cannotConnectToHost,
+        .networkConnectionLost,
+    ]
 
     func getJSON(_ path: String, query: [URLQueryItem] = []) async throws -> JSONValue {
         try await expectJSON("GET", path: path, query: query)

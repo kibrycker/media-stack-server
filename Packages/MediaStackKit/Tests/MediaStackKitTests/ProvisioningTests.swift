@@ -10,12 +10,27 @@ private enum ProvisioningTestError: Error {
 private actor StepLog {
     private(set) var entries: [String] = []
     private var failOnce: Set<String> = []
+    private var failWith: [String: (count: Int, error: Error)] = [:]
 
     func failNext(_ step: String) {
         failOnce.insert(step)
     }
 
+    /// Fails the next `times` attempts of `step` with the given error.
+    func failNext(_ step: String, times: Int, with error: Error) {
+        failWith[step] = (times, error)
+    }
+
     func record(_ step: String) throws {
+        if var pending = failWith[step] {
+            pending.count -= 1
+            if pending.count <= 0 {
+                failWith.removeValue(forKey: step)
+            } else {
+                failWith[step] = pending
+            }
+            throw pending.error
+        }
         if failOnce.remove(step) != nil {
             throw ProvisioningTestError.boom
         }
@@ -23,6 +38,26 @@ private actor StepLog {
     }
 
     func snapshot() -> [String] { entries }
+}
+
+/// Counts how often a step body ran.
+private actor AttemptCounter {
+    private(set) var value = 0
+
+    func increment() {
+        value += 1
+    }
+}
+
+/// Reports `true` once and `false` afterwards.
+private actor OneShotProbe {
+    private var fired = false
+
+    func next() -> Bool {
+        if fired { return false }
+        fired = true
+        return true
+    }
 }
 
 final class ProvisioningTests: XCTestCase {
@@ -108,6 +143,83 @@ final class ProvisioningTests: XCTestCase {
         }
         let entries = await log.snapshot()
         XCTAssertTrue(entries.isEmpty, "no API calls before readiness")
+    }
+
+    func testConnectionFailureIsRetriedUntilTheComponentAcceptsRequests() async throws {
+        let log = StepLog()
+        await log.failNext(
+            "root-folder",
+            times: 2,
+            with: HTTPError.connectionFailed("Could not connect to the server.")
+        )
+        let engine = try makeEngine(
+            manifests: [TestSupport.makeManifest(id: "sonarr", port: 8989)],
+            steps: [ComponentID("sonarr"): [step("root-folder", log)]],
+            connectionRetryDelay: .zero
+        )
+
+        // The component reports ready the whole time: the refused connections
+        // are the startup race of media-directory-reapply defect 3.
+        let outcome = await engine.provision(ComponentID("sonarr"))
+        XCTAssertEqual(outcome, .completed(executed: 1))
+        let entries = await log.snapshot()
+        XCTAssertEqual(entries, ["root-folder"], "the step succeeded on the third attempt")
+
+        let progress = await engine.progress(for: ComponentID("sonarr"))
+        XCTAssertTrue(progress.isComplete)
+        XCTAssertNil(progress.lastError)
+    }
+
+    func testConnectionFailureIsRecordedAfterTheRetryBudget() async throws {
+        let counter = AttemptCounter()
+        let refusingStep = ProvisioningStep(id: "root-folder") { _ in
+            await counter.increment()
+            throw HTTPError.connectionFailed("Could not connect to the server.")
+        }
+        let engine = try makeEngine(
+            manifests: [TestSupport.makeManifest(id: "sonarr", port: 8989)],
+            steps: [ComponentID("sonarr"): [refusingStep]],
+            connectionRetryDelay: .zero,
+            maxConnectionRetries: 2
+        )
+
+        let outcome = await engine.provision(ComponentID("sonarr"))
+        guard case let .failed(stepID, message) = outcome else {
+            return XCTFail("Expected failure after the budget, got \(outcome)")
+        }
+        XCTAssertEqual(stepID, "root-folder")
+        XCTAssertTrue(message.contains("Could not connect"))
+        let attempts = await counter.value
+        XCTAssertEqual(attempts, 3, "one attempt plus two retries")
+
+        let progress = await engine.progress(for: ComponentID("sonarr"))
+        XCTAssertNotNil(progress.lastError?.hasPrefix("root-folder:"))
+        XCTAssertTrue(progress.completedSteps.isEmpty)
+    }
+
+    func testConnectionFailureStopsRetryingWhenTheComponentIsNotReady() async throws {
+        let counter = AttemptCounter()
+        let readiness = OneShotProbe()
+        let refusingStep = ProvisioningStep(id: "root-folder") { _ in
+            await counter.increment()
+            throw HTTPError.connectionFailed("Could not connect to the server.")
+        }
+        let engine = try makeEngine(
+            manifests: [TestSupport.makeManifest(id: "sonarr", port: 8989)],
+            steps: [ComponentID("sonarr"): [refusingStep]],
+            connectionRetryDelay: .zero
+        )
+
+        // The first probe opens the gate, the probe made after the failure
+        // reports the component gone: no retries against a dead process.
+        let outcome = await engine.provision(ComponentID("sonarr")) { _ in
+            await readiness.next()
+        }
+        guard case .failed = outcome else {
+            return XCTFail("Expected failure, got \(outcome)")
+        }
+        let attempts = await counter.value
+        XCTAssertEqual(attempts, 1, "no retry once the readiness probe fails")
     }
 
     func testProvisionAllHonoursDependencies() async throws {
@@ -413,7 +525,9 @@ final class ProvisioningTests: XCTestCase {
 
     private func makeEngine(
         manifests: [ComponentManifest],
-        steps: [ComponentID: [ProvisioningStep]]
+        steps: [ComponentID: [ProvisioningStep]],
+        connectionRetryDelay: Duration = .seconds(2),
+        maxConnectionRetries: Int = 14
     ) throws -> ProvisioningEngine {
         let catalog = try TestSupport.makeCatalog(manifests)
         let layout = TestSupport.makeLayout(root: root)
@@ -425,7 +539,9 @@ final class ProvisioningTests: XCTestCase {
             store: ProvisioningLedgerStore(
                 fileURL: layout.stateDirectory.appendingPathComponent("provisioning.json")
             ),
-            steps: steps
+            steps: steps,
+            connectionRetryDelay: connectionRetryDelay,
+            maxConnectionRetries: maxConnectionRetries
         )
     }
 }

@@ -49,6 +49,13 @@ actor ProvisioningEngine {
     private let store: ProvisioningLedgerStore
     private var steps: [ComponentID: [ProvisioningStep]]
     private var ledger: ProvisioningLedger
+    /// Delay between attempts of a step that failed because the component's
+    /// API refused the connection (the process may still be booting).
+    private let connectionRetryDelay: Duration
+    /// How many times a connection failure is retried before the step is
+    /// recorded as failed. With the default 2s delay this covers ~30 seconds
+    /// of component startup — longer than any health check in the catalog.
+    private let maxConnectionRetries: Int
 
     init(
         catalog: ComponentCatalog,
@@ -56,7 +63,9 @@ actor ProvisioningEngine {
         settings: AppSettings,
         secrets: any SecretStore,
         store: ProvisioningLedgerStore,
-        steps: [ComponentID: [ProvisioningStep]]
+        steps: [ComponentID: [ProvisioningStep]],
+        connectionRetryDelay: Duration = .seconds(2),
+        maxConnectionRetries: Int = 14
     ) throws {
         self.catalog = catalog
         self.layout = layout
@@ -64,6 +73,8 @@ actor ProvisioningEngine {
         self.secrets = secrets
         self.store = store
         self.steps = steps
+        self.connectionRetryDelay = connectionRetryDelay
+        self.maxConnectionRetries = maxConnectionRetries
         self.ledger = try store.load()
     }
 
@@ -166,19 +177,35 @@ actor ProvisioningEngine {
 
         for step in plan where !progress.hasCompleted(step.id) {
             executed += 1
-            progress.lastAttemptAt = Date()
-            do {
-                try await step.run(ProvisioningContext(
-                    componentID: id,
-                    layout: layout,
-                    settings: settings,
-                    secrets: secrets
-                ))
-            } catch {
-                progress.lastError = "\(step.id): \(error.localizedDescription)"
-                ledger.components[id.rawValue] = progress
-                try? store.save(ledger)
-                return .failed(step: step.id, message: error.localizedDescription)
+            var retries = 0
+            while true {
+                progress.lastAttemptAt = Date()
+                do {
+                    try await step.run(ProvisioningContext(
+                        componentID: id,
+                        layout: layout,
+                        settings: settings,
+                        secrets: secrets
+                    ))
+                    break
+                } catch {
+                    // A component that has just been started refuses connections
+                    // for a moment even after the readiness check: retry while it
+                    // still reports ready instead of recording a failure that
+                    // would stick until the next converge (media-directory-
+                    // reapply, defect 3).
+                    if Self.isConnectionFailure(error),
+                       retries < maxConnectionRetries,
+                       await isReady(id) {
+                        retries += 1
+                        try? await Task.sleep(for: connectionRetryDelay)
+                        continue
+                    }
+                    progress.lastError = "\(step.id): \(error.localizedDescription)"
+                    ledger.components[id.rawValue] = progress
+                    try? store.save(ledger)
+                    return .failed(step: step.id, message: error.localizedDescription)
+                }
             }
 
             progress.completedSteps.append(step.id)
@@ -206,6 +233,17 @@ actor ProvisioningEngine {
             return .failed(step: "ledger", message: error.localizedDescription)
         }
         return .completed(executed: executed)
+    }
+
+    /// True when the step failed because nothing was listening on the
+    /// component's port — a transient startup condition, worth a retry.
+    private static func isConnectionFailure(_ error: Error) -> Bool {
+        if case HTTPError.connectionFailed = error { return true }
+        if let urlError = error as? URLError {
+            return urlError.code == .cannotConnectToHost
+                || urlError.code == .networkConnectionLost
+        }
+        return false
     }
 
     /// Provisions components in dependency order. A component whose dependency
