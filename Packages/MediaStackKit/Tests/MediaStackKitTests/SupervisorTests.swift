@@ -651,6 +651,80 @@ final class SupervisorTests: XCTestCase {
         XCTAssertFalse(anyRunning)
     }
 
+    func testIPv6OccupiedPortBlocksStart() async throws {
+        // Regression: a dual-mode [::] listener is invisible to an IPv4-only
+        // probe, so the spawn raced the old socket and died with
+        // «address already in use».
+        let script = try makeScript(name: "fake-server-v6", content: sleepScript)
+        let port = TestSupport.freePort()
+        let listener = try TestSupport.occupy(port: port, family: AF_INET6)
+        defer { close(listener) }
+
+        let supervisor = try makeSupervisor(
+            manifests: [TestSupport.makeManifest(id: "fake", port: port, health: versionHealth)],
+            executables: ["fake": script],
+            ports: ["fake": port],
+            portReleaseTimeout: .milliseconds(300)
+        )
+
+        do {
+            try await supervisor.start(ComponentID("fake"))
+            XCTFail("Expected portInUse for an IPv6 listener")
+        } catch let error as MediaStackError {
+            guard case .portInUse = error else {
+                return XCTFail("Expected portInUse, got \(error)")
+            }
+        }
+        let anyRunning = await supervisor.isAnyProcessRunning()
+        XCTAssertFalse(anyRunning)
+    }
+
+    func testRestartReportsDependentThatDidNotComeBack() async throws {
+        let mainScript = try makeScript(name: "main", content: sleepScript)
+        let dependentScript = try makeScript(name: "dependent", content: sleepScript)
+        let mainPort = TestSupport.freePort()
+        let dependentPort = TestSupport.freePort(excluding: [mainPort])
+
+        let supervisor = try makeSupervisor(
+            manifests: [
+                TestSupport.makeManifest(id: "main", port: mainPort, health: versionHealth),
+                TestSupport.makeManifest(
+                    id: "dependent",
+                    port: dependentPort,
+                    dependsOn: ["main"],
+                    health: versionHealth
+                ),
+            ],
+            executables: ["main": mainScript, "dependent": dependentScript],
+            ports: ["main": mainPort, "dependent": dependentPort]
+        )
+
+        try await supervisor.start(ComponentID("main"))
+        try await supervisor.start(ComponentID("dependent"))
+        // The dependent cannot start again: its restore failure must surface
+        // instead of leaving it stopped under a successful restart.
+        try FileManager.default.removeItem(at: dependentScript)
+
+        do {
+            try await supervisor.restart(ComponentID("main"))
+            XCTFail("Expected dependentsNotRestored")
+        } catch let error as MediaStackError {
+            guard case let .dependentsNotRestored(component, details) = error else {
+                return XCTFail("Expected dependentsNotRestored, got \(error)")
+            }
+            XCTAssertEqual(component, "main")
+            XCTAssertTrue(
+                details.contains { $0.hasPrefix("dependent") },
+                "details must name the dependent: \(details)"
+            )
+        }
+
+        let mainStatus = await supervisor.status(for: ComponentID("main"))
+        let dependentStatus = await supervisor.status(for: ComponentID("dependent"))
+        XCTAssertEqual(mainStatus.state, .running)
+        XCTAssertEqual(dependentStatus.state, .stopped)
+    }
+
     func testSingleInstanceLockRejectsSecondOwner() throws {
         let path = root.appendingPathComponent("state/app.lock")
         let first = try SingleInstanceLock(path: path)
@@ -735,40 +809,6 @@ final class SupervisorTests: XCTestCase {
     }
 
     private func occupy(port: Int) throws -> Int32 {
-        let descriptor = socket(AF_INET, SOCK_STREAM, 0)
-        guard descriptor >= 0 else {
-            throw MediaStackError.invalidPort(port)
-        }
-        var reuse: Int32 = 1
-        setsockopt(
-            descriptor,
-            SOL_SOCKET,
-            SO_REUSEADDR,
-            &reuse,
-            socklen_t(MemoryLayout<Int32>.size)
-        )
-
-        var address = sockaddr_in()
-        address.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
-        address.sin_family = sa_family_t(AF_INET)
-        address.sin_port = in_port_t(UInt16(port).bigEndian)
-        guard inet_pton(AF_INET, "127.0.0.1", &address.sin_addr) == 1 else {
-            close(descriptor)
-            throw MediaStackError.invalidPort(port)
-        }
-        let bound = withUnsafePointer(to: &address) { pointer in
-            pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) {
-                Darwin.bind(
-                    descriptor,
-                    $0,
-                    socklen_t(MemoryLayout<sockaddr_in>.size)
-                )
-            }
-        }
-        guard bound == 0, listen(descriptor, 1) == 0 else {
-            close(descriptor)
-            throw MediaStackError.portInUse(component: "test", port: port)
-        }
-        return descriptor
+        try TestSupport.occupy(port: port, family: AF_INET, host: "127.0.0.1")
     }
 }

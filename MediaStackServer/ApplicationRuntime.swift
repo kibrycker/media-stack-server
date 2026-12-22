@@ -227,7 +227,7 @@ final class ApplicationRuntime {
     /// that failed to start stays untouched and its dependants are skipped by
     /// the engine.
     @discardableResult
-    func startAllAndProvision() async -> [ComponentID: ProvisioningOutcome] {
+    func startAllAndProvision() async throws -> [ComponentID: ProvisioningOutcome] {
         guard let supervisor else { return [:] }
         await supervisor.startAll()
 
@@ -238,14 +238,14 @@ final class ApplicationRuntime {
         lastOutcomes = outcomes
         // A Servarr login may have been created just now, so the port can be
         // opened on the next start rather than during this one.
-        await refreshLANBindings()
+        try await refreshLANBindings()
         return outcomes
     }
 
     /// Applies bind addresses that only become valid once a component's own
     /// login exists. Called after provisioning, which may have protected a
     /// Servarr application that was still listening on loopback.
-    private func refreshLANBindings() async {
+    private func refreshLANBindings() async throws {
         guard let supervisor, let layout, let preparation else { return }
         for component in Self.servarrComponents {
             let id = ComponentID(component)
@@ -254,14 +254,14 @@ final class ApplicationRuntime {
                 continue
             }
             guard await supervisor.status(for: id).state.isRunning else { continue }
-            try? await supervisor.restart(id)
+            try await supervisor.restart(id)
         }
     }
 
     /// Creates the login of newly exposed Servarr applications and then opens
     /// their ports. Without this, enabling LAN access would either expose an
     /// open web UI or leave the port closed until the next launch.
-    private func provisionLANAuthentication(exposed: Set<String>) async {
+    private func provisionLANAuthentication(exposed: Set<String>) async throws {
         guard let provisioning, let supervisor else { return }
         for component in Self.servarrComponents where exposed.contains(component) {
             let id = ComponentID(component)
@@ -273,7 +273,7 @@ final class ApplicationRuntime {
                 await supervisor.status(for: probe).state.isRunning
             }
         }
-        await refreshLANBindings()
+        try await refreshLANBindings()
     }
 
     func hasRunningProcesses() async -> Bool {
@@ -304,9 +304,9 @@ final class ApplicationRuntime {
         // A freshly started Servarr application may still be missing the login
         // that must exist before its port can be opened to the network.
         if Self.servarrComponents.contains(id.rawValue) {
-            await provisionLANAuthentication(exposed: [id.rawValue])
+            try await provisionLANAuthentication(exposed: [id.rawValue])
         }
-        await convergePendingSteps(of: id)
+        try await convergePendingSteps(of: id)
     }
 
     func stopComponent(_ id: ComponentID) async throws {
@@ -320,20 +320,20 @@ final class ApplicationRuntime {
         // A restart is a start too: steps reset while the component was down
         // (a changed media directory, a reset component) must run now instead
         // of waiting for «Start all» or an app restart.
-        await convergePendingSteps(of: id)
+        try await convergePendingSteps(of: id)
     }
 
     /// Runs whatever provisioning steps the component still has pending once
     /// it reports running, so a setting changed while it was stopped reaches
     /// it on this start (media-directory-reapply: «настройка применяется при
     /// следующем запуске этого компонента»).
-    private func convergePendingSteps(of id: ComponentID) async {
+    private func convergePendingSteps(of id: ComponentID) async throws {
         guard let provisioning, let supervisor else { return }
         let outcome = await provisioning.provision(id) { candidate in
             await supervisor.status(for: candidate).state.isRunning
         }
         lastOutcomes.merge([id: outcome]) { _, new in new }
-        await refreshLANBindings()
+        try await refreshLANBindings()
     }
 
     // MARK: - Data reset
@@ -788,6 +788,12 @@ final class ApplicationRuntime {
             throw MediaStackError.permissionDenied(path: "settings.json")
         }
         let previousSettings = settings
+        // What is running when the user presses Apply: every one of these must
+        // be running again when apply reports success, otherwise the green
+        // notice would describe a state the system is not in.
+        let runningBefore = Set(
+            await allStatuses().filter { $0.state == .running }.map(\.id)
+        )
         let previousPassword = try? secrets.secret(
             for: ProvisioningSecretKey.solverProxyPassword
         )
@@ -898,12 +904,12 @@ final class ApplicationRuntime {
             supervisor = nil
             configuredCatalog = nil
             _ = build(catalog: catalog, bundle: bundle)
-            await startAllAndProvision()
+            try await startAllAndProvision()
             return
         }
 
         if mediaDirectoriesChanged || downloadDirectoryChanged {
-            await convergeDirectoryDependentSteps(
+            try await convergeDirectoryDependentSteps(
                 media: mediaDirectoriesChanged,
                 downloads: downloadDirectoryChanged
             )
@@ -933,11 +939,12 @@ final class ApplicationRuntime {
                 }
                 try await supervisor.restart(id)
             }
-            await provisionLANAuthentication(
+            try await provisionLANAuthentication(
                 exposed: current.subtracting(previous)
             )
         }
 
+        var metadataChanged = false
         for component in ProxySettings.metadataComponentIDs {
             let id = ComponentID(component)
             let previousEnvironment = previousMetadataEnvironments[component] ?? [:]
@@ -954,33 +961,60 @@ final class ApplicationRuntime {
                 continue
             }
             try await supervisor.restart(id)
+            metadataChanged = true
         }
 
-        guard proxyParametersChanged else { return }
-        let solverID = ComponentID("solver")
-        await supervisor.updateComponentEnvironment(
-            solverProxyEnvironment(for: newSettings),
-            for: solverID
-        )
-        guard await supervisor.status(for: solverID).state.isRunning else { return }
-
-        do {
-            try await supervisor.restart(solverID)
-        } catch {
-            try? settingsStore.save(previousSettings)
-            settings = previousSettings
-            if newSettings.launchAtLogin != previousSettings.launchAtLogin {
-                // The settings rolled back, so the stored intent did too —
-                // keep the system registration following the intent.
-                syncLoginItem(to: previousSettings.launchAtLogin)
-            }
-            restoreProxyPassword(previousPassword)
+        if proxyParametersChanged {
+            let solverID = ComponentID("solver")
             await supervisor.updateComponentEnvironment(
-                solverProxyEnvironment(for: previousSettings),
+                solverProxyEnvironment(for: newSettings),
                 for: solverID
             )
-            try? await supervisor.restart(solverID)
-            throw SolverProxyError.applyFailed(error.localizedDescription)
+            if await supervisor.status(for: solverID).state.isRunning {
+                do {
+                    try await supervisor.restart(solverID)
+                } catch {
+                    try? settingsStore.save(previousSettings)
+                    settings = previousSettings
+                    if newSettings.launchAtLogin != previousSettings.launchAtLogin {
+                        // The settings rolled back, so the stored intent did too —
+                        // keep the system registration following the intent.
+                        syncLoginItem(to: previousSettings.launchAtLogin)
+                    }
+                    restoreProxyPassword(previousPassword)
+                    await supervisor.updateComponentEnvironment(
+                        solverProxyEnvironment(for: previousSettings),
+                        for: solverID
+                    )
+                    try? await supervisor.restart(solverID)
+                    throw SolverProxyError.applyFailed(error.localizedDescription)
+                }
+            }
+        }
+
+        // A restart can leave a component stopped without any call throwing —
+        // a swallowed restore, a process that dies right after its readiness
+        // check. Such an apply failed, and the user must learn which components
+        // stayed down instead of a green notice.
+        if networkChanged || proxyChanged || metadataChanged {
+            try await requireRunning(before: runningBefore)
+        }
+    }
+
+    /// Throws when a component that was running before a change is not running
+    /// after it, naming every such component.
+    private func requireRunning(
+        before previouslyRunning: Set<ComponentID>
+    ) async throws {
+        guard let supervisor, !previouslyRunning.isEmpty else { return }
+        var stopped: [String] = []
+        for id in previouslyRunning.sorted(by: { $0.rawValue < $1.rawValue }) {
+            if await supervisor.status(for: id).state != .running {
+                stopped.append(id.rawValue)
+            }
+        }
+        guard stopped.isEmpty else {
+            throw MediaStackError.componentsNotRunningAfterApply(stopped)
         }
     }
 
@@ -1021,7 +1055,7 @@ final class ApplicationRuntime {
     private func convergeDirectoryDependentSteps(
         media: Bool,
         downloads: Bool
-    ) async {
+    ) async throws {
         guard let provisioning,
               let supervisor,
               let catalog = configuredCatalog else { return }
@@ -1032,7 +1066,7 @@ final class ApplicationRuntime {
             }
             lastOutcomes.merge([entry.id: outcome]) { _, new in new }
         }
-        await refreshLANBindings()
+        try await refreshLANBindings()
     }
 
     private static func exposedComponents(_ settings: AppSettings) -> Set<String> {

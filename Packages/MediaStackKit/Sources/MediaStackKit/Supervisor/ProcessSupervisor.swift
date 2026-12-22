@@ -346,10 +346,24 @@ actor ProcessSupervisor {
         )
         try await stop(id)
         try await start(id)
+        // A dependent that fails to come back must not be swallowed: the
+        // caller reports the restart as failed and names what stayed stopped,
+        // while the remaining dependents are still restored.
+        var notRestored: [String] = []
         for dependent in configuration.catalog.startOrder
         where runningDependents.contains(dependent) {
             guard statuses[dependent]?.state != .running else { continue }
-            try? await start(dependent)
+            do {
+                try await start(dependent)
+            } catch {
+                notRestored.append("\(dependent.rawValue): \(error.localizedDescription)")
+            }
+        }
+        guard notRestored.isEmpty else {
+            throw MediaStackError.dependentsNotRestored(
+                component: id.rawValue,
+                details: notRestored
+            )
         }
     }
 
@@ -459,12 +473,32 @@ actor ProcessSupervisor {
                 port: port,
                 executableURL: executable
             ) {
-                return true
+                // Only an HTTP endpoint can be answered by a previous instance
+                // that still holds the port while the new process dies on it
+                // («address already in use»); a command check invokes the
+                // executable fresh. Give the new process a moment, then
+                // require both: it is alive and the endpoint still answers —
+                // a stale instance that exited during the grace cannot reply
+                // again, and the new one must be serving on its own.
+                guard check.kind == .http else { return true }
+                try? await Task.sleep(for: Self.readinessGrace)
+                if !process.isRunning { return false }
+                if await configuration.healthChecker.check(
+                    manifest: manifest,
+                    port: port,
+                    executableURL: executable
+                ) {
+                    return true
+                }
             }
             try? await Task.sleep(for: .seconds(check.intervalSeconds))
         }
         return false
     }
+
+    /// How long a passed HTTP readiness check is confirmed against the new
+    /// process before the start counts as successful.
+    private static let readinessGrace: Duration = .seconds(1)
 
     // MARK: - Exit handling
 

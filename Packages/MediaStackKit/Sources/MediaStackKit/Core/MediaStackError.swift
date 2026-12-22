@@ -13,6 +13,8 @@ enum MediaStackError: Error, Equatable, Sendable, LocalizedError {
     case spawnFailed(component: String, code: Int32, message: String)
     case healthCheckTimedOut(component: String, seconds: Double)
     case stopTimedOut(component: String)
+    case dependentsNotRestored(component: String, details: [String])
+    case componentsNotRunningAfterApply([String])
     case permissionDenied(path: String)
     case invalidSettings([String])
     case catalogInvalid([String])
@@ -79,6 +81,20 @@ enum MediaStackError: Error, Equatable, Sendable, LocalizedError {
             return MSLocalization.text(
                 "Компонент «\(id)» не завершился за отведённое время.",
                 "Component “\(id)” did not stop within the deadline."
+            )
+        case let .dependentsNotRestored(id, details):
+            return MSLocalization.text(
+                "Не удалось восстановить зависимые компоненты после перезапуска"
+                    + " «\(id)»: \(details.joined(separator: "; ")).",
+                "Dependent components did not come back after restarting "
+                    + "“\(id)”: \(details.joined(separator: "; "))."
+            )
+        case let .componentsNotRunningAfterApply(components):
+            return MSLocalization.text(
+                "После применения настроек не работают: "
+                    + "\(components.joined(separator: ", ")).",
+                "The following components are not running after applying the "
+                    + "settings: \(components.joined(separator: ", "))."
             )
         case let .permissionDenied(path):
             return MSLocalization.text(

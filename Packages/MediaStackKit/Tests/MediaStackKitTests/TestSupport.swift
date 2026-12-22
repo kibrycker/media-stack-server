@@ -1,3 +1,4 @@
+import Darwin
 import Foundation
 import XCTest
 @testable import MediaStackKit
@@ -53,6 +54,80 @@ enum TestSupport {
             return port
         }
         fatalError("No free test port")
+    }
+
+    /// Binds and listens on `port` to model a foreign listener; the caller
+    /// owns the returned descriptor. IPv6 listeners are dual-mode, the way the
+    /// Servarr applications bind their wildcard address.
+    static func occupy(
+        port: Int,
+        family: Int32 = AF_INET,
+        host: String = "127.0.0.1"
+    ) throws -> Int32 {
+        let descriptor = socket(family, SOCK_STREAM, 0)
+        guard descriptor >= 0 else {
+            throw MediaStackError.invalidPort(port)
+        }
+        var reuse: Int32 = 1
+        setsockopt(
+            descriptor,
+            SOL_SOCKET,
+            SO_REUSEADDR,
+            &reuse,
+            socklen_t(MemoryLayout<Int32>.size)
+        )
+
+        if family == AF_INET6 {
+            var address = sockaddr_in6()
+            address.sin6_len = UInt8(MemoryLayout<sockaddr_in6>.size)
+            address.sin6_family = sa_family_t(AF_INET6)
+            address.sin6_port = in_port_t(UInt16(port).bigEndian)
+            var onlyV6: Int32 = 0
+            setsockopt(
+                descriptor,
+                IPPROTO_IPV6,
+                IPV6_V6ONLY,
+                &onlyV6,
+                socklen_t(MemoryLayout<Int32>.size)
+            )
+            let bound = withUnsafePointer(to: &address) { pointer in
+                pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+                    Darwin.bind(
+                        descriptor,
+                        $0,
+                        socklen_t(MemoryLayout<sockaddr_in6>.size)
+                    )
+                }
+            }
+            guard bound == 0, listen(descriptor, 1) == 0 else {
+                close(descriptor)
+                throw MediaStackError.portInUse(component: "test", port: port)
+            }
+            return descriptor
+        }
+
+        var address = sockaddr_in()
+        address.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
+        address.sin_family = sa_family_t(AF_INET)
+        address.sin_port = in_port_t(UInt16(port).bigEndian)
+        guard inet_pton(AF_INET, host, &address.sin_addr) == 1 else {
+            close(descriptor)
+            throw MediaStackError.invalidPort(port)
+        }
+        let bound = withUnsafePointer(to: &address) { pointer in
+            pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+                Darwin.bind(
+                    descriptor,
+                    $0,
+                    socklen_t(MemoryLayout<sockaddr_in>.size)
+                )
+            }
+        }
+        guard bound == 0, listen(descriptor, 1) == 0 else {
+            close(descriptor)
+            throw MediaStackError.portInUse(component: "test", port: port)
+        }
+        return descriptor
     }
 
     @discardableResult

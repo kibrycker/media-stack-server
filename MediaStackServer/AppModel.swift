@@ -418,7 +418,15 @@ final class AppModel {
         guard !isStartingAll else { return }
         isStartingAll = true
         defer { isStartingAll = false }
-        lastOutcomes = await runtime.startAllAndProvision()
+        do {
+            lastOutcomes = try await runtime.startAllAndProvision()
+        } catch {
+            // A component that did not come back must surface as an error
+            // notice: «all good» would describe a state the system is not in.
+            notice = Notice(kind: .error, text: error.localizedDescription)
+            await refreshStatuses()
+            return
+        }
         await refreshStatuses()
         let failures = lastOutcomes.filter {
             if case .failed = $0.value { return true }
@@ -443,7 +451,11 @@ final class AppModel {
         guard !isStartingAll else { return }
         isStartingAll = true
         defer { isStartingAll = false }
-        lastOutcomes = await runtime.startAllAndProvision()
+        do {
+            lastOutcomes = try await runtime.startAllAndProvision()
+        } catch {
+            notice = Notice(kind: .error, text: error.localizedDescription)
+        }
         await refreshStatuses()
     }
 
