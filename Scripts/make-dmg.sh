@@ -34,10 +34,12 @@ staging="$work/staging"
 /bin/rm -f "$output"
 
 ms_log "creating $(basename "$output")"
+# ULMO (LZFSE, максимальное сжатие): ~1.22 GiB против ~1.54 GiB у UDZO
+# с дефолтным zlib; поддерживается на всех целевых версиях macOS (14+).
 /usr/bin/hdiutil create \
     -volname "$volume" \
     -srcfolder "$staging" \
-    -ov -format UDZO \
+    -ov -format ULMO \
     "$output" >/dev/null
 
 # Sign the disk image as well, so Gatekeeper can assess the download itself.
