@@ -601,18 +601,23 @@ final class ApplicationRuntime {
 
     /// URL and key come from Info.plist so a signed release can point at its own
     /// feed; environment variables make local acceptance runs possible.
-    private func updateConfiguration(_ key: String) -> String? {
+    /// `plistKey` overrides the Info.plist name when it deviates from the
+    /// `MS` + key convention (the appcast URL is stored as `MSAppcastURL`).
+    private func updateConfiguration(_ key: String, plistKey: String? = nil) -> String? {
         if let value = ProcessInfo.processInfo.environment["MEDIASTACK_" + key],
            !value.isEmpty {
             return value
         }
-        return bundle.object(forInfoDictionaryKey: "MS" + key) as? String
+        let name = plistKey ?? ("MS" + key)
+        guard let value = bundle.object(forInfoDictionaryKey: name) as? String,
+              !value.isEmpty else { return nil }
+        return value
     }
 
     func checkForAppUpdate(channel: UpdateChannel) async throws -> AppUpdate? {
-        guard let raw = updateConfiguration("APPCAST_URL"),
+        guard let raw = updateConfiguration("APPCAST_URL", plistKey: "MSAppcastURL"),
               let url = URL(string: raw) else {
-            throw UpdateManifestError.missingPublicKey
+            throw UpdateManifestError.missingFeedURL
         }
         return try await AppUpdateChecker(
             feedURL: url,
@@ -625,7 +630,7 @@ final class ApplicationRuntime {
     func checkComponentUpdates(channel: UpdateChannel) async throws -> UpdatePlan {
         guard let raw = updateConfiguration("COMPONENTS_FEED_URL"),
               let url = URL(string: raw) else {
-            throw UpdateManifestError.missingPublicKey
+            throw UpdateManifestError.missingFeedURL
         }
         let publicKey = updateConfiguration("UPDATE_PUBLIC_KEY")
         let (data, response) = try await URLSession.shared.data(from: url)

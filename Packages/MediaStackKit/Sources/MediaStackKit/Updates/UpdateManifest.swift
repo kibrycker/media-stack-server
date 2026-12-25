@@ -97,6 +97,7 @@ enum UpdateManifestError: Error, Equatable, Sendable, LocalizedError {
     case unsupportedSchema(Int)
     case invalidSignature
     case missingPublicKey
+    case missingFeedURL
     case invalidSHA256(String)
     case invalidVersion(String)
 
@@ -116,6 +117,11 @@ enum UpdateManifestError: Error, Equatable, Sendable, LocalizedError {
             return MSLocalization.text(
                 "Публичный ключ обновлений не настроен.",
                 "The update public key is not configured."
+            )
+        case .missingFeedURL:
+            return MSLocalization.text(
+                "Адрес канала обновлений не настроен.",
+                "The update feed URL is not configured."
             )
         case let .invalidSHA256(value):
             return MSLocalization.text(
