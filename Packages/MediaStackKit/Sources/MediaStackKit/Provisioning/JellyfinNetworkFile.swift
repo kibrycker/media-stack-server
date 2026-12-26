@@ -1,11 +1,11 @@
 import Foundation
 
-/// Writes the subset of Jellyfin's `network.xml` that the application manages.
+/// Записывает ту часть `network.xml` Jellyfin, которой управляет приложение.
 ///
-/// Jellyfin has no command-line option for its HTTP port, so a port chosen in
-/// settings only takes effect when `InternalHttpPort` is written to the config
-/// directory before the server starts. Keys that the user changed through the
-/// Jellyfin UI are preserved: the file is merged, not replaced.
+/// У Jellyfin нет командной опции для HTTP-порта, поэтому порт, выбранный в
+/// настройках, вступает в силу, только если `InternalHttpPort` записан в
+/// каталог конфигурации до запуска сервера. Ключи, изменённые пользователем
+/// через интерфейс Jellyfin, сохраняются: файл объединяется, а не заменяется.
 struct JellyfinNetworkFile: Sendable {
     static let fileName = "network.xml"
 
@@ -15,7 +15,7 @@ struct JellyfinNetworkFile: Sendable {
         configDirectory.appendingPathComponent(fileName)
     }
 
-    /// Creates or updates the file. Returns `true` when something changed.
+    /// Создаёт или обновляет файл. Возвращает `true`, если что-то изменилось.
     @discardableResult
     func ensure(port: Int) throws -> Bool {
         try FileManager.default.createDirectory(

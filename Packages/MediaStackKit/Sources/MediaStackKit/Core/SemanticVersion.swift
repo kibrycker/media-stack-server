@@ -1,10 +1,11 @@
 import Foundation
 
-/// Small semantic-version value used for component and app compatibility checks.
+/// Небольшое значение семантической версии для проверок совместимости
+/// компонентов и приложения.
 ///
-/// Accepts `major.minor.patch` with an optional pre-release/build suffix. Comparison
-/// uses the numeric parts only; a version with a suffix sorts before the same version
-/// without one.
+/// Принимает `major.minor.patch` с необязательным суффиксом пререлиза или
+/// сборки. Сравнение использует только числовые части; версия с суффиксом
+/// идёт раньше той же версии без суффикса.
 struct SemanticVersion: Comparable, Sendable, CustomStringConvertible, Equatable {
     let major: Int
     let minor: Int

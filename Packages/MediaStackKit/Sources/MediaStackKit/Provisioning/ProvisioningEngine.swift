@@ -1,7 +1,8 @@
 import Foundation
 
-/// Everything a provisioning step may need. Steps talk to local component APIs
-/// directly; secrets come from Keychain, never from `settings.json`.
+/// Всё, что может понадобиться шагу провижининга. Шаги напрямую общаются с
+/// локальными API компонентов; секреты берутся из Keychain, никогда из
+/// `settings.json`.
 struct ProvisioningContext: Sendable {
     let componentID: ComponentID
     let layout: DataLayout
@@ -9,11 +10,12 @@ struct ProvisioningContext: Sendable {
     let secrets: any SecretStore
 }
 
-/// One named, idempotent provisioning step.
+/// Один именованный идемпотентный шаг провижининга.
 ///
-/// Steps must be safe to run twice: the ledger prevents repeats of a *completed*
-/// step, but a step that failed halfway may be retried and must converge to the
-/// same target state without duplicating users, libraries, clients or indexers.
+/// Шаги должны быть безопасны при повторном запуске: ledger предотвращает
+/// повторы *завершённого* шага, но шаг, упавший на полпути, может быть
+/// повторён и должен сойтись к тому же целевому состоянию, не дублируя
+/// пользователей, медиатеки, клиентов или индексаторы.
 struct ProvisioningStep: Sendable {
     let id: String
     let run: @Sendable (ProvisioningContext) async throws -> Void
@@ -28,19 +30,19 @@ struct ProvisioningStep: Sendable {
 }
 
 enum ProvisioningOutcome: Sendable, Equatable {
-    /// Every step ran now or had already been completed. `executed` is the
-    /// number of steps actually invoked in this run.
+    /// Все шаги выполнены сейчас или уже были завершены. `executed` — это
+    /// число шагов, реально вызванных в этом запуске.
     case completed(executed: Int)
     case skipped(reason: String)
     case failed(step: String, message: String)
 }
 
-/// Runs component provisioning steps in order and records progress.
+/// Запускает шаги провижининга компонентов по порядку и записывает прогресс.
 ///
-/// The engine itself does not start or stop servers: the caller starts the
-/// component, waits for readiness and passes an `isReady` probe. This keeps the
-/// "provision only after readiness" rule in one place and makes the engine
-/// testable without real services.
+/// Сам движок не запускает и не останавливает серверы: вызывающий запускает
+/// компонент, ждёт готовности и передаёт пробу `isReady`. Это держит правило
+/// «провижинить только после готовности» в одном месте и делает движок
+/// тестируемым без реальных сервисов.
 actor ProvisioningEngine {
     private let catalog: ComponentCatalog
     private let layout: DataLayout
@@ -49,12 +51,12 @@ actor ProvisioningEngine {
     private let store: ProvisioningLedgerStore
     private var steps: [ComponentID: [ProvisioningStep]]
     private var ledger: ProvisioningLedger
-    /// Delay between attempts of a step that failed because the component's
-    /// API refused the connection (the process may still be booting).
+    /// Задержка между попытками шага, который упал из-за того, что API
+    /// компонента отклонил соединение (процесс может ещё загружаться).
     private let connectionRetryDelay: Duration
-    /// How many times a connection failure is retried before the step is
-    /// recorded as failed. With the default 2s delay this covers ~30 seconds
-    /// of component startup — longer than any health check in the catalog.
+    /// Сколько раз повторяется сбой соединения, прежде чем шаг будет записан
+    /// как упавший. При задержке по умолчанию 2 с это покрывает ~30 секунд
+    /// загрузки компонента — дольше любой проверки готовности в каталоге.
     private let maxConnectionRetries: Int
 
     init(
@@ -82,9 +84,9 @@ actor ProvisioningEngine {
         ledger.components[id.rawValue] ?? ProvisioningProgress()
     }
 
-    /// Replaces the settings and steps used from now on. Called when the user
-    /// changes ports or directories: the next `repairAll` rewrites every link
-    /// with the new values.
+    /// Заменяет настройки и шаги, используемые с этого момента. Вызывается,
+    /// когда пользователь меняет порты или каталоги: следующий `repairAll`
+    /// перепишет каждую ссылку новыми значениями.
     func update(
         settings: AppSettings,
         steps: [ComponentID: [ProvisioningStep]]
@@ -93,14 +95,16 @@ actor ProvisioningEngine {
         self.steps = steps
     }
 
-    /// Forgets one component's progress so the next run converges again.
+    /// Забывает прогресс одного компонента, чтобы следующий запуск снова
+    /// сошёлся к цели.
     func reset(_ id: ComponentID) {
         ledger.components[id.rawValue] = ProvisioningProgress()
         try? store.save(ledger)
     }
 
-    /// Forgets only the steps that restore the given links. Other progress in
-    /// the component stays valid, so a single-link repair is cheap.
+    /// Забывает только шаги, восстанавливающие указанные ссылки. Другой
+    /// прогресс компонента остаётся действительным, поэтому ремонт одной
+    /// ссылки дешёв.
     func resetSteps(_ stepIDs: Set<String>, for id: ComponentID) {
         var progress = ledger.components[id.rawValue] ?? ProvisioningProgress()
         progress.completedSteps.removeAll { stepIDs.contains($0) }
@@ -110,7 +114,7 @@ actor ProvisioningEngine {
         try? store.save(ledger)
     }
 
-    /// Repairs one component by clearing its progress and converging again.
+    /// Чинит один компонент: очищает его прогресс и снова сходится к цели.
     func repair(
         _ id: ComponentID,
         isReady: @Sendable (ComponentID) async -> Bool = { _ in true }
@@ -119,7 +123,7 @@ actor ProvisioningEngine {
         return await provision(id, isReady: isReady)
     }
 
-    /// Repairs only the steps behind the given links.
+    /// Чинит только шаги, стоящие за указанными ссылками.
     func repair(
         steps stepIDs: Set<String>,
         of id: ComponentID,
@@ -129,7 +133,7 @@ actor ProvisioningEngine {
         return await provision(id, isReady: isReady)
     }
 
-    /// Repairs every component in dependency order.
+    /// Чинит каждый компонент в порядке зависимостей.
     func repairAll(
         isReady: @Sendable (ComponentID) async -> Bool = { _ in true }
     ) async -> [ComponentID: ProvisioningOutcome] {
@@ -139,9 +143,9 @@ actor ProvisioningEngine {
         return await provisionAll(isReady: isReady)
     }
 
-    /// Brings the component to its target configuration.
+    /// Приводит компонент к целевой конфигурации.
     ///
-    /// - Parameter isReady: readiness probe for the running component.
+    /// - Parameter isReady: проба готовности запущенного компонента.
     func provision(
         _ id: ComponentID,
         isReady: @Sendable (ComponentID) async -> Bool = { _ in true }
@@ -189,11 +193,11 @@ actor ProvisioningEngine {
                     ))
                     break
                 } catch {
-                    // A component that has just been started refuses connections
-                    // for a moment even after the readiness check: retry while it
-                    // still reports ready instead of recording a failure that
-                    // would stick until the next converge (media-directory-
-                    // reapply, defect 3).
+                    // Компонент, только что запущенный, какое-то время отказывает
+                    // в соединениях даже после проверки готовности: повторяем,
+                    // пока он ещё сообщает о готовности, вместо записи сбоя,
+                    // который продержится до следующего схождения
+                    // (media-directory-reapply, дефект 3).
                     if Self.isConnectionFailure(error),
                        retries < maxConnectionRetries,
                        await isReady(id) {
@@ -211,8 +215,8 @@ actor ProvisioningEngine {
             progress.completedSteps.append(step.id)
             progress.lastError = nil
             ledger.components[id.rawValue] = progress
-            // Persist after every step: a crash loses at most the step that was
-            // in flight, and that step is retried next time.
+            // Сохраняем после каждого шага: при падении теряется максимум
+            // шаг, который был в полёте, и он повторится в следующий раз.
             do {
                 try store.save(ledger)
             } catch {
@@ -235,8 +239,8 @@ actor ProvisioningEngine {
         return .completed(executed: executed)
     }
 
-    /// True when the step failed because nothing was listening on the
-    /// component's port — a transient startup condition, worth a retry.
+    /// `true`, если шаг упал из-за того, что никто не слушал порт компонента —
+    /// временное состояние при запуске, стоит повторить попытку.
     private static func isConnectionFailure(_ error: Error) -> Bool {
         if case HTTPError.connectionFailed = error { return true }
         if let urlError = error as? URLError {
@@ -246,9 +250,9 @@ actor ProvisioningEngine {
         return false
     }
 
-    /// Provisions components in dependency order. A component whose dependency
-    /// did not complete is skipped instead of being configured against a
-    /// half-ready service.
+    /// Провижинит компоненты в порядке зависимостей. Компонент, чья
+    /// зависимость не завершилась, пропускается вместо настройки наполовину
+    /// готового сервиса.
     func provisionAll(
         isReady: @Sendable (ComponentID) async -> Bool = { _ in true }
     ) async -> [ComponentID: ProvisioningOutcome] {
@@ -257,8 +261,9 @@ actor ProvisioningEngine {
         for id in catalog.startOrder {
             let blocked = catalog.directDependencies(of: id).compactMap { dependency -> String? in
                 guard let outcome = outcomes[dependency] else {
-                    // Not provisioned in this pass: only block if it has steps
-                    // and is still incomplete from an earlier run.
+                    // Не провижинился в этом проходе: блокируем, только если
+                    // у него есть шаги и он всё ещё неполон с более раннего
+                    // запуска.
                     return progress(for: dependency).isComplete
                         ? nil
                         : MSLocalization.text(

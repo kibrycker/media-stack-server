@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
 #
-# Stage Bazarr 1.6.2: upstream source archive + pure wheel set installed into
-# the component directory, running on the shared CPython 3.12 runtime.
+# Раскладка Bazarr 1.6.2: архив исходников апстрима + набор чистых wheel,
+# установленных в каталог компонента, на общем рантайме CPython 3.12.
 #
-# Layout:
+# Структура:
 #   Vendor/components/bazarr/1.6.2/
-#     app/       Bazarr source (bazarr.py, bazarr/, libs/)
-#     lib/       pip --target packages
-#     bazarr     launcher (resolves runtime and ffmpeg relatively)
+#     app/       исходники Bazarr (bazarr.py, bazarr/, libs/)
+#     lib/       пакеты из pip --target
+#     bazarr     лаунчер (определяет рантайм и ffmpeg относительно себя)
 #
-# Usage:
+# Использование:
 #   Scripts/build-bazarr.sh
 
 set -euo pipefail
@@ -46,7 +46,8 @@ else
     ms_step "source staged at ${dest#$MS_ROOT/}/app"
 fi
 
-# Wheels only: a source build would need a compiler and could link Homebrew.
+# Только wheel: сборка из исходников потребовала бы компилятор и могла бы
+# слинковаться с Homebrew.
 if [[ ! -d "$dest/lib" || "${MS_FORCE:-0}" == "1" ]]; then
     ms_step "installing Python wheels"
     /bin/rm -rf "$dest/lib"
@@ -58,16 +59,16 @@ if [[ ! -d "$dest/lib" || "${MS_FORCE:-0}" == "1" ]]; then
         --upgrade \
         --target "$dest/lib" \
         -r "$dest/app/requirements.txt"
-    # Console scripts created by pip contain absolute shebangs; they are not
-    # used by Bazarr and must not end up in the bundle.
+    # Консольные скрипты, созданные pip, содержат абсолютные shebang; Bazarr их
+    # не использует, и они не должны попасть в бандл.
     /bin/rm -rf "$dest/lib/bin"
 fi
 
-# Bazarr blocks its own startup on GitHub/CDN calls: announcements are fetched
-# twice and release info twice, each with a 15-30 s timeout. Without internet -
-# a normal state for a media server - those waits alone exceed the readiness
-# budget. Make them fail fast; they only feed an announcement banner and an
-# update badge.
+# Блокирует ли Bazarr свой старт вызовами в GitHub/CDN: объявления
+# скачиваются дважды, информация о релизе дважды, каждый раз с таймаутом
+# 15–30 с. Без интернета — обычного состояния для медиасервера — эти ожидания
+# одни превышают бюджет готовности. Заставляем их быстро падать: они питают
+# лишь баннер объявлений и бейдж обновления.
 /usr/bin/python3 - "$dest/app" <<'PY'
 import pathlib
 import sys
@@ -117,10 +118,10 @@ for base in "$ROOT/Tools" "$ROOT/tools"; do
     fi
 done
 
-# Bazarr looks up unrar on PATH first and then skips the checksum/download
-# path in utilities/binaries.py. The bundled arm64 unrar lives inside the
-# component; putting it first keeps Bazarr from re-downloading the upstream
-# x86_64 build, which cannot run without Rosetta.
+# Bazarr ищет unrar в PATH первым и затем пропускает путь проверки контрольной
+# суммы/загрузки в utilities/binaries.py. Бандлированный arm64 unrar лежит
+# внутри компонента; помещение его в начало PATH не даёт Bazarr перекачивать
+# апстримовую сборку x86_64, которая не работает без Rosetta.
 UNRAR_DIR="$DIR/app/bin/MacOSX/arm64/unrar"
 if [ -d "$UNRAR_DIR" ]; then
     PATH="$UNRAR_DIR:$PATH"
@@ -135,8 +136,9 @@ exec "$PY" -u -s "$DIR/app/bazarr.py" "$@"
 LAUNCHER
 /bin/chmod 755 "$dest/bazarr"
 
-# Bazarr ships an x86_64 unrar under bin/MacOSX/arm64 and dies at startup on
-# Apple Silicon without Rosetta. Replace it with a native build before signing.
+# В Bazarr поставляется x86_64-версия unrar в bin/MacOSX/arm64, и на Apple
+# Silicon без Rosetta она падает при старте. Заменяем её нативной сборкой
+# перед подписью.
 "$MS_SCRIPTS_DIR/build-unrar.sh"
 
 ms_adhoc_sign_tree "$dest"

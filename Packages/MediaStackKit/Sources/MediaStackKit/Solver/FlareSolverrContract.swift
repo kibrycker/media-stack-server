@@ -1,14 +1,14 @@
 import Foundation
 
-/// FlareSolverr-compatible request body used by Prowlarr.
+/// Тело запроса, совместимое с FlareSolverr, которое использует Prowlarr.
 ///
-/// Prowlarr only sends `cmd`, `url`, `maxTimeout` and occasionally
-/// `returnOnlyCookies`; the rest are kept for compatibility with other clients
-/// of the same API.
+/// Prowlarr отправляет только `cmd`, `url`, `maxTimeout` и иногда
+/// `returnOnlyCookies`; остальные поля сохранены для совместимости с другими
+/// клиентами того же API.
 struct SolverRequest: Codable, Sendable, Equatable {
     var cmd: String
     var url: String
-    /// Milliseconds, as in FlareSolverr. The solver also accepts seconds.
+    /// Миллисекунды, как в FlareSolverr. Решатель также принимает секунды.
     var maxTimeout: Int
     var blockMedia: Bool?
     var returnOnlyCookies: Bool?
@@ -28,8 +28,8 @@ struct SolverRequest: Codable, Sendable, Equatable {
     }
 }
 
-/// Cookie shape returned by the solver. Unknown fields are ignored so a solver
-/// upgrade cannot break decoding.
+/// Формат cookie, возвращаемый решателем. Неизвестные поля игнорируются,
+/// поэтому обновление решателя не сломает декодирование.
 struct SolverCookie: Codable, Sendable, Equatable {
     var name: String
     var value: String
@@ -60,8 +60,8 @@ struct SolverCookie: Codable, Sendable, Equatable {
         self.sameSite = sameSite
     }
 
-    /// Playwright rejects `expires` values that are already in the past and
-    /// cookies without a domain, so produce a clean payload before submitting.
+    /// Playwright отклоняет значения `expires` из прошлого и cookie без домена,
+    /// поэтому перед отправкой формируется очищенный payload.
     func normalized(at date: Date = Date()) -> SolverCookie? {
         guard !name.isEmpty, !domain.isEmpty else { return nil }
         var copy = self
@@ -150,8 +150,8 @@ struct SolverResponse: Codable, Sendable, Equatable {
     var isOK: Bool { status.lowercased() == "ok" && solution != nil }
 }
 
-/// Errors are deliberately separate from HTTP errors so the UI can explain
-/// what an indexer failure means without leaking a stack trace.
+/// Ошибки намеренно отделены от HTTP-ошибок, чтобы UI мог объяснить
+/// смысл сбоя индексатора, не раскрывая stack trace.
 enum SolverError: Error, Equatable, Sendable, LocalizedError {
     case notLoopback(String)
     case unsupportedCommand(String)
@@ -214,8 +214,8 @@ enum SolverError: Error, Equatable, Sendable, LocalizedError {
     }
 }
 
-/// Limits applied to the solver process. The values are passed as environment
-/// variables and enforced inside the vendored solver.
+/// Ограничения для процесса решателя. Значения передаются как переменные
+/// окружения и применяются внутри встроенного решателя.
 struct SolverLimits: Codable, Sendable, Equatable {
     var maxConcurrency: Int
     var requestTimeoutSeconds: Int
@@ -247,7 +247,7 @@ struct SolverLimits: Codable, Sendable, Equatable {
         ]
     }
 
-    /// Hard cap for a single request, clamped to the configured maximum.
+    /// Жёсткий предел одного запроса, ограниченный настроенным максимумом.
     func clampMaxTimeout(milliseconds: Int) -> Int {
         let requested = milliseconds > 0 ? milliseconds : requestTimeoutSeconds * 1000
         return min(requested, requestTimeoutSeconds * 1000)

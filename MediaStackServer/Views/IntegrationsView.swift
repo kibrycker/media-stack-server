@@ -106,8 +106,8 @@ private struct IntegrationRow: View {
                         .foregroundStyle(.secondary)
                         .textSelection(.enabled)
                 }
-                // The engine's verdict for the last repair attempt: why pressing
-                // Repair did not change anything.
+                // Вердикт движка о последней попытке починки: почему нажатие
+                // «Починить» ничего не изменило.
                 if let note = model.repairNotes[check.link.id] {
                     ProvisioningOutcomeLine(
                         outcome: note,

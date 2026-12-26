@@ -1,8 +1,8 @@
 import Foundation
 
-/// Minimal runtime localization for domain messages produced outside the UI
-/// layer. The app sets `isEnglish` from its own language switch; tests keep the
-/// default Russian messages.
+/// Минимальная локализация во время выполнения для доменных сообщений,
+/// создаваемых вне слоя UI. Приложение задаёт `isEnglish` своим
+/// переключателем языка; по умолчанию остаются русские сообщения.
 public enum MSLocalization {
     nonisolated(unsafe) public static var isEnglish = false
 

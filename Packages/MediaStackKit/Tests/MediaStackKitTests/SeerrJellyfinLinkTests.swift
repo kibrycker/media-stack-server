@@ -1,12 +1,12 @@
 import XCTest
 @testable import MediaStackKit
 
-/// The Seerr → Jellyfin link must converge after a Jellyfin data reset: Seerr
-/// keeps a syntactically valid API key that the rebuilt server rejects with
-/// 401. Found during the manual acceptance of `component-data-reset` — the
-/// step used to skip reconfiguration whenever `settings.jellyfin.ip` was set,
-/// and the connection check only looked at the settings file, so the link
-/// stayed silently dead.
+/// Связь Seerr → Jellyfin должна сойтись после сброса данных Jellyfin: Seerr
+/// хранит синтаксически валидный API-ключ, который перестроенный сервер
+/// отклоняет с 401. Найдено при ручной приёмке `component-data-reset` — шаг
+/// пропускал перенастройку, когда был задан `settings.jellyfin.ip`, а проверка
+/// соединения смотрела только в файл настроек, поэтому связь оставалась
+/// молча нерабочей.
 final class SeerrJellyfinLinkTests: XCTestCase {
     private var root: URL!
     private var layout: DataLayout!
@@ -21,15 +21,15 @@ final class SeerrJellyfinLinkTests: XCTestCase {
         try? FileManager.default.removeItem(at: root)
     }
 
-    // MARK: - Provisioning step
+    // MARK: - Шаг provisioning
 
-    /// A reset Jellyfin rejects the key Seerr still holds. The repair must
-    /// detach the media server first (Seerr's login guard rejects a second
-    /// sign-in while a host is configured — the exact error seen during
-    /// acceptance), re-login without a host, put the host back and rebuild
-    /// the library list from the live server.
+    /// Сброшенный Jellyfin отклоняет ключ, который всё ещё хранит Seerr.
+    /// Ремонт должен сначала отвязать медиа-сервер (защита входа Seerr отклоняет
+    /// повторный вход, пока настроен хост — та самая ошибка, замеченная при
+    /// приёмке), войти заново без хоста, вернуть хост и пересобрать список
+    /// библиотек с живого сервера.
     func testStepRebindsSeerrWhenStoredJellyfinKeyIsRejected() async throws {
-        // The reset Jellyfin answers 401 for the key Seerr still holds.
+        // Сброшенный Jellyfin отвечает 401 на ключ, который всё ещё хранит Seerr.
         let jellyfin = try StubHTTPServer { method, path, _ in
             (method, path) == ("GET", "/System/Info") ? (401, "") : (404, "")
         }
@@ -44,9 +44,9 @@ final class SeerrJellyfinLinkTests: XCTestCase {
             log.record("\(method) \(path)")
             switch (method, path) {
             case ("POST", "/api/v1/auth/jellyfin"):
-                // Seerr's reconfigure branch clears the host from its settings
-                // (it may not come from the body while one is configured), so
-                // the step has to restore it afterwards.
+                // Ветка перенастройки Seerr очищает хост в своих настройках
+                // (он не может прийти из тела, пока хост настроен), поэтому
+                // шаг должен восстановить его после.
                 log.record("AUTH no-hostname=\(!body.contains("\"hostname\""))")
                 Self.clearJellyfinIP(at: settingsURL)
                 return (200, "{}")
@@ -56,7 +56,7 @@ final class SeerrJellyfinLinkTests: XCTestCase {
                 )
                 return (200, #"{"ip":"127.0.0.1"}"#)
             case ("GET", "/api/v1/settings/jellyfin"):
-                // Fresh Jellyfin: new library ids, none enabled yet.
+                // Свежий Jellyfin: новые id библиотек, ни одна ещё не включена.
                 return (200, #"{"libraries":[{"id":"lib-1","enabled":false}]}"#)
             default:
                 return (200, "{}")
@@ -134,7 +134,7 @@ final class SeerrJellyfinLinkTests: XCTestCase {
         )
     }
 
-    // MARK: - Connection check
+    // MARK: - Проверка подключения
 
     func testCheckReportsRejectedKeyAsBroken() async throws {
         let jellyfin = try StubHTTPServer { method, path, _ in
@@ -184,10 +184,10 @@ final class SeerrJellyfinLinkTests: XCTestCase {
         }
     }
 
-    // MARK: - Helpers
+    // MARK: - Вспомогательные методы
 
-    /// Simulates Seerr's reconfigure branch, which writes `ip` back as an
-    /// empty string because the login body may not carry a host.
+    /// Имитирует ветку перенастройки Seerr, которая записывает `ip` обратно как
+    /// пустую строку, потому что тело входа не может нести хост.
     private static func clearJellyfinIP(at url: URL) {
         guard let data = try? Data(contentsOf: url),
               var object = try? JSONSerialization.jsonObject(with: data)
@@ -200,8 +200,8 @@ final class SeerrJellyfinLinkTests: XCTestCase {
         try? updated.write(to: url)
     }
 
-    /// Seerr's on-disk settings: the section looks fully configured, which is
-    /// exactly what a reset Jellyfin leaves behind.
+    /// Настройки Seerr на диске: секция выглядит полностью настроенной —
+    /// именно это и оставляет после себя сброшенный Jellyfin.
     private func writeSeerrSettings(
         jellyfinKey: String,
         jellyfinPort: Int = 8096
@@ -261,7 +261,7 @@ final class SeerrJellyfinLinkTests: XCTestCase {
     }
 }
 
-/// Thread-safe request recorder for `StubHTTPServer` handlers.
+/// Потокобезопасный регистратор запросов для обработчиков `StubHTTPServer`.
 private final class RequestLog: @unchecked Sendable {
     private let lock = NSLock()
     private var entries: [String] = []

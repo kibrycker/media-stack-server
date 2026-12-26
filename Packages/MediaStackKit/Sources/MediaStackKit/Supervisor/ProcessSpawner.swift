@@ -7,23 +7,25 @@ struct SpawnConfiguration: Sendable {
     var environment: [String: String]
     var workingDirectory: URL?
     var logFileURL: URL
-    /// When set, the target is launched through this shim, which guards the
-    /// component against surviving an app crash. See `MediaStackSupervisorShim`.
+    /// Если задан, цель запускается через этот shim, который защищает
+    /// компонент от выживания при падении приложения. См.
+    /// `MediaStackSupervisorShim`.
     var shimURL: URL?
 }
 
 struct SpawnResult: Sendable {
     var pid: pid_t
     var processGroupID: pid_t
-    /// Write end of the watchdog pipe. The app keeps it open for the lifetime of
-    /// the process; its closure is what tells the shim the app is gone.
+    /// Конец pipe'а watchdog'а на запись. Приложение держит его открытым на
+    /// всё время своей жизни; закрытие сообщает shim'у, что приложения нет.
     var watchdogWriteFD: Int32?
 }
 
 private let watchdogFileDescriptor: Int32 = 3
 
-/// Low-level `posix_spawn` wrapper. Unlike `Foundation.Process`, it can put the child
-/// into its own process group so the whole descendant tree can be terminated.
+/// Обёртка над низкоуровневым `posix_spawn`. В отличие от `Foundation.Process`,
+/// она может поместить дочерний процесс в собственную группу, чтобы можно было
+/// завершить всё дерево потомков.
 enum ProcessSpawner {
     static func spawn(_ configuration: SpawnConfiguration) throws -> SpawnResult {
         let fileManager = FileManager.default
@@ -51,8 +53,8 @@ enum ProcessSpawner {
         posix_spawn_file_actions_adddup2(&fileActions, logFD, STDOUT_FILENO)
         posix_spawn_file_actions_adddup2(&fileActions, logFD, STDERR_FILENO)
 
-        // `addopen` runs in the child at spawn time, so no parent-side descriptor
-        // lifetime is involved for stdin.
+        // `addopen` выполняется в дочернем процессе в момент запуска, поэтому
+        // время жизни дескриптора на стороне родителя тут ни при чём.
         _ = "/dev/null".withCString { path in
             posix_spawn_file_actions_addopen(
                 &fileActions,
@@ -87,8 +89,9 @@ enum ProcessSpawner {
             let readFD = descriptors[0]
             let writeFD = descriptors[1]
 
-            // The shim reads the watchdog fd; the write end must not leak into
-            // the child tree, otherwise EOF would never arrive when the app dies.
+            // Shim читает watchdog-дескриптор; конец на запись не должен утечь
+            // в дочернее дерево, иначе EOF никогда не придёт после гибели
+            // приложения.
             posix_spawn_file_actions_adddup2(
                 &fileActions,
                 readFD,
@@ -110,8 +113,8 @@ enum ProcessSpawner {
         posix_spawnattr_init(&attributes)
         defer { posix_spawnattr_destroy(&attributes) }
 
-        // Components must start with a clean signal environment: an inherited
-        // blocked mask would make SIGTERM ineffective.
+        // Компоненты должны стартовать с чистым окружением сигналов:
+        // унаследованная маска блокировки сделала бы SIGTERM неэффективным.
         var emptyMask = sigset_t()
         sigemptyset(&emptyMask)
         posix_spawnattr_setsigmask(&attributes, &emptyMask)

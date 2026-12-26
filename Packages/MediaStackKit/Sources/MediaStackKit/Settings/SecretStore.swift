@@ -7,7 +7,8 @@ protocol SecretStore: Sendable {
     func removeSecret(for key: String) throws
 }
 
-/// Keychain-backed secret storage. API keys and passwords never touch settings.json.
+/// Хранилище секретов на основе Keychain. API-ключи и пароли никогда не
+/// попадают в settings.json.
 struct KeychainSecretStore: SecretStore {
     let service: String
 
@@ -78,7 +79,7 @@ struct KeychainSecretStore: SecretStore {
     }
 }
 
-/// Thread-safe in-memory store for tests and previews.
+/// Потокобезопасное хранилище в памяти для тестов и превью.
 final class InMemorySecretStore: SecretStore, @unchecked Sendable {
     private let lock = NSLock()
     private var values: [String: String]

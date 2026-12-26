@@ -1,7 +1,7 @@
 import Foundation
 
-/// Keychain keys used by provisioning. Keeping them in one place prevents
-/// typos and makes the secret inventory auditable.
+/// Ключи Keychain, используемые провижинингом. Хранение их в одном месте
+/// предотвращает опечатки и делает инвентарь секретов проверяемым.
 enum ProvisioningSecretKey {
     static let jellyfinAdminPassword = "provisioning.jellyfin.adminPassword"
     static let jellyfinAPIKey = "provisioning.jellyfin.apiKey"
@@ -29,13 +29,14 @@ enum ProvisioningSecretKey {
         solverProxyPassword,
     ]
 
-    /// Keys created while provisioning `id` and deleted together with its data.
+    /// Ключи, создаваемые при провижининге `id` и удаляемые вместе с его
+    /// данными.
     ///
-    /// A deliberate whitelist, not a prefix match (design.md, decision 6):
-    /// shared keys — `servarrPassword`, `solverProxyPassword` — serve several
-    /// components and are never returned, because deleting them would break the
-    /// neighbours. Components without an entry yet have no disposable secrets
-    /// of their own.
+    /// Осознанный белый список, а не совпадение по префиксу (design.md,
+    /// решение 6): общие ключи — `servarrPassword`, `solverProxyPassword` —
+    /// обслуживают несколько компонентов и никогда не возвращаются, потому
+    /// что их удаление сломало бы соседей. У компонентов, для которых записи
+    /// ещё нет, нет и собственных одноразовых секретов.
     static func owned(by id: ComponentID) -> [String] {
         switch id.rawValue {
         case "jellyfin":
@@ -46,9 +47,10 @@ enum ProvisioningSecretKey {
     }
 }
 
-/// Accounts created automatically for components whose web UI requires a
-/// login. The app must be able to show these to the person: otherwise opening
-/// Transmission or Jellyfin leads to a password prompt with no known answer.
+/// Учётные записи, автоматически создаваемые для компонентов, чей
+/// веб-интерфейс требует входа. Приложение должно уметь показывать их
+/// человеку: иначе открытие Transmission или Jellyfin приведёт к запросу
+/// пароля без известного ответа.
 enum ProvisioningAccount {
     static let jellyfinUsername = "admin"
     static let transmissionUsername = "mediastack"
@@ -78,9 +80,9 @@ enum ProvisioningAccount {
                 secretKey: ProvisioningSecretKey.bazarrPassword
             )
         case "radarr", "sonarr", "prowlarr":
-            // Only meaningful once provisioning has created the account while
-            // exposing the component to the local network. Until then the
-            // Keychain has no secret and the UI shows no row.
+            // Имеет смысл, только когда провижининг создал учётную запись,
+            // одновременно открывая компонент для локальной сети. До этого
+            // в Keychain нет секрета, и интерфейс не показывает строку.
             WebAccess(
                 username: servarrUsername,
                 secretKey: ProvisioningSecretKey.servarrPassword
@@ -105,7 +107,7 @@ enum ProvisioningSecretError: Error, LocalizedError {
     }
 }
 
-/// Generates and remembers component secrets.
+/// Генерирует и запоминает секреты компонентов.
 struct SecretProvisioner: Sendable {
     let store: any SecretStore
 
@@ -113,7 +115,8 @@ struct SecretProvisioner: Sendable {
         try store.secret(for: key)
     }
 
-    /// Returns the stored secret or generates, persists and returns a new one.
+    /// Возвращает сохранённый секрет или генерирует, сохраняет и возвращает
+    /// новый.
     func ensure(_ key: String, kind: Kind = .hex32) throws -> String {
         if let existing = try store.secret(for: key), !existing.isEmpty {
             return existing
@@ -148,9 +151,9 @@ struct SecretProvisioner: Sendable {
     }
 }
 
-/// Resolves the media and download locations used by provisioning. The app
-/// keeps working without a user-selected directory by falling back to a
-/// writable location under Application Support.
+/// Определяет расположения медиа и загрузок, используемые провижинингом.
+/// Приложение продолжает работать и без выбранного пользователем каталога,
+/// выбирая доступное для записи место в Application Support.
 struct ProvisioningPaths: Sendable {
     let movies: URL
     let tv: URL
@@ -199,8 +202,8 @@ struct ProvisioningPaths: Sendable {
     }
 }
 
-/// Snapshot used both by the pre-spawn configuration hook and the provisioning
-/// steps. One instance lives for the lifetime of the app.
+/// Снимок, используемый и хуком конфигурации перед запуском процесса, и
+/// шагами провижининга. Один экземпляр живёт весь срок жизни приложения.
 struct ComponentPreparation: Sendable {
     let catalog: ComponentCatalog
     let layout: DataLayout
@@ -212,16 +215,16 @@ struct ComponentPreparation: Sendable {
         return catalog.manifest(for: id)?.defaultPort ?? 0
     }
 
-    /// Whether the user explicitly exposed this component to the local network.
+    /// Открыл ли пользователь этот компонент явно для локальной сети.
     func isExposedToLAN(_ id: ComponentID) -> Bool {
         settings.network.allowLANAccess
             && settings.network.lanComponents.contains(id.rawValue)
     }
 
-    /// A Servarr application is bound to all interfaces only after its own
-    /// login is active. A fresh `config.xml` starts without authentication, so
-    /// the first LAN exposure keeps the port on loopback until provisioning
-    /// creates the account.
+    /// Приложение Servarr привязывается ко всем интерфейсам только после
+    /// активации собственного входа. Чистый `config.xml` запускается без
+    /// аутентификации, поэтому первое открытие для LAN оставляет порт на
+    /// loopback, пока провижининг не создаст учётную запись.
     func servarrBindAddress(for id: ComponentID) -> String {
         guard isExposedToLAN(id),
               let state = ServarrConfigFile.state(in: layout.dataDirectory(id)),
@@ -231,7 +234,8 @@ struct ComponentPreparation: Sendable {
         return "*"
     }
 
-    /// Writes configuration that must exist before the process starts.
+    /// Записывает конфигурацию, которая должна существовать до запуска
+    /// процесса.
     func prepare(_ id: ComponentID, port: Int) throws {
         let paths = ProvisioningPaths(settings: settings, layout: layout)
         try paths.createDirectories()
@@ -295,9 +299,10 @@ struct ComponentPreparation: Sendable {
                 )
             )
         case "bazarr":
-            // Bazarr reads Sonarr/Radarr credentials during boot, so they must
-            // exist before the first spawn. Only the language profile is added
-            // later through the API (it lives in Bazarr's database).
+            // Bazarr читает учётные данные Sonarr/Radarr при загрузке,
+            // поэтому они должны существовать до первого запуска. Только
+            // языковой профиль добавляется позже через API (он живёт в базе
+            // данных Bazarr).
             let bazarrKey = try secrets.ensure(ProvisioningSecretKey.bazarrAPIKey)
             let bazarrPassword = try secrets.ensure(
                 ProvisioningSecretKey.bazarrPassword,

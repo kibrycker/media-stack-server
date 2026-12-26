@@ -1,9 +1,10 @@
 import Foundation
 
-/// Bridges the app runtime to the update coordinator.
+/// Связывает рантайм приложения с координатором обновлений.
 ///
-/// Every operation goes through `ApplicationRuntime`, so an update uses the
-/// same supervisor, port checks and managed layer as a normal start.
+/// Каждая операция проходит через `ApplicationRuntime`, поэтому обновление
+/// использует тот же супервизор, проверки портов и управляемый слой, что и
+/// обычный запуск.
 struct RuntimeUpdateOperations: UpdateOperations, @unchecked Sendable {
     let runtime: ApplicationRuntime
 

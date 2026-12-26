@@ -22,8 +22,8 @@ struct SettingsView: View {
         .navigationTitle(model.localization[.settingsTitle])
         .task {
             model.refreshBrowserOptions()
-            // The system may have changed the login item while the app was
-            // running (System Settings, an update that moved the bundle).
+            // Система могла изменить пункт входа, пока приложение работало
+            // (Системные настройки, обновление, переместившее бандл).
             model.refreshLoginItemState()
         }
         .toolbar {
@@ -110,9 +110,9 @@ struct SettingsView: View {
         }
     }
 
-    /// The stored `launchAtLogin` flag is only the intent; this row shows what
-    /// the system actually reports, so a refusal or a change made behind the
-    /// app's back is visible instead of masked.
+    /// Сохранённый флаг `launchAtLogin` — лишь намерение; эта строка показывает,
+    /// что система сообщает на самом деле, чтобы отказ или изменение, сделанное
+    /// мимо приложения, были видны, а не скрыты.
     @ViewBuilder
     private var loginItemStatusRow: some View {
         switch model.loginItemState {
@@ -602,7 +602,7 @@ struct SettingsView: View {
         }
     }
 
-    // MARK: - Bindings
+    // MARK: - Привязки
 
     private var browserBinding: Binding<String?> {
         Binding(
@@ -649,7 +649,8 @@ struct SettingsView: View {
                 } else {
                     list.removeAll { $0 == component }
                 }
-                // Keep the canonical order so equality checks never see churn.
+                // Сохраняем канонический порядок, чтобы проверки равенства
+                // не натыкались на перестановки.
                 model.settingsDraft.proxy.metadataComponents =
                     ProxySettings.metadataComponentIDs.filter { list.contains($0) }
             }

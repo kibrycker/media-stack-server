@@ -1,11 +1,11 @@
 import Foundation
 
-/// One release entry from a Sparkle appcast.
+/// Одна запись релиза из appcast Sparkle.
 struct AppcastItem: Sendable, Equatable, Identifiable {
     var title: String
-    /// Build number (`sparkle:version`). Sparkle compares this value.
+    /// Номер сборки (`sparkle:version`). Сравнивается именно это значение.
     var buildVersion: String
-    /// Human-readable version (`sparkle:shortVersionString`), when present.
+    /// Человекочитаемая версия (`sparkle:shortVersionString`), если есть.
     var shortVersion: String?
     var downloadURL: URL
     var releaseNotesURL: URL?
@@ -45,11 +45,11 @@ enum AppcastError: Error, Equatable, Sendable, LocalizedError {
     }
 }
 
-/// Minimal Sparkle 2 appcast reader.
+/// Минимальный читатель appcast из Sparkle 2.
 ///
-/// Only the fields the app displays and verifies are extracted. Unknown
-/// elements are ignored, which keeps the parser compatible with future
-/// Sparkle extensions.
+/// Извлекаются только поля, которые приложение отображает и проверяет.
+/// Неизвестные элементы игнорируются, поэтому парсер остаётся совместимым
+/// с будущими расширениями Sparkle.
 enum Appcast {
     static func parse(data: Data) throws -> [AppcastItem] {
         let document: XMLDocument
@@ -97,8 +97,8 @@ enum Appcast {
         }
     }
 
-    /// Newest item for the requested channel, ignoring prereleases that do not
-    /// match the stable channel.
+    /// Самая новая запись для запрошенного канала, без учёта пререлизов,
+    /// не относящихся к каналу stable.
     static func latest(
         in items: [AppcastItem],
         channel: UpdateChannel
@@ -123,15 +123,15 @@ enum Appcast {
             ?? SemanticVersion("0.0.0")!
     }
 
-    // MARK: - XML helpers
+    // MARK: - Вспомогательные функции XML
 
     private static func value(of element: XMLElement, name: String) -> String? {
         element.attribute(forName: name)?.stringValue
             ?? element.elements(forName: name).first?.stringValue
     }
 
-    /// Sparkle namespaced attributes are stored with a local name on this
-    /// Foundation version, but the qualified form is kept as a fallback.
+    /// В этой версии Foundation атрибуты с пространством имён Sparkle хранятся
+    /// с локальным именем, но полная форма сохраняется как запасной вариант.
     private static func sparkleValue(_ item: XMLElement, name: String) -> String? {
         let candidates = [
             "sparkle:\(name)",
@@ -168,7 +168,7 @@ enum Appcast {
     }
 }
 
-/// Result of checking the application update channel.
+/// Результат проверки канала обновления приложения.
 struct AppUpdate: Sendable, Equatable {
     var item: AppcastItem
     var installedVersion: String
@@ -178,8 +178,8 @@ struct AppUpdate: Sendable, Equatable {
     }
 }
 
-/// Fetches and compares the signed appcast. The transport is injectable so the
-/// UI and tests do not depend on the network.
+/// Загружает и сравнивает подписанный appcast. Транспорт внедряется,
+/// поэтому UI и тесты не зависят от сети.
 struct AppUpdateChecker: Sendable {
     var feedURL: URL
     var installedVersion: String

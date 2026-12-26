@@ -1,7 +1,8 @@
 import Foundation
 
-/// Linear first-run flow. The persisted state records finished steps so a
-/// cancelled onboarding resumes at the first unfinished one.
+/// Линейный поток первого запуска. В сохранённом состоянии отмечаются
+/// пройденные шаги, поэтому прерванный онбординг возобновляется с первого
+/// незавершённого шага.
 enum OnboardingStep: String, Codable, Sendable, CaseIterable, Comparable {
     case welcome
     case compatibility
@@ -97,8 +98,8 @@ struct CompatibilityReport: Sendable, Equatable {
 }
 
 enum CompatibilityChecker {
-    /// The app ships only arm64 binaries; Rosetta and Intel Macs are rejected
-    /// before any server starts.
+    /// Приложение поставляется только с бинарниками arm64; Rosetta и Mac на
+    /// Intel отклоняются до запуска любого сервера.
     static func check(
         architecture: String = currentArchitecture,
         operatingSystemVersion: OperatingSystemVersion = ProcessInfo.processInfo
@@ -144,7 +145,7 @@ enum CompatibilityChecker {
     }
 }
 
-/// Onboarding decisions that the last step applies after the user confirms.
+/// Решения онбординга, которые последний шаг применяет после подтверждения.
 struct OnboardingDraft: Sendable, Equatable {
     var mediaDirectories: [String]
     var downloadDirectory: String

@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 #
-# Stage a relocatable Node.js runtime (darwin arm64) for Seerr.
+# Раскладка переносимого рантайма Node.js (darwin arm64) для Seerr.
 #
-# The official tarball ships headers, npm and corepack. The app only needs
-# `bin/node`, so everything else is pruned to keep the bundle small.
+# Официальный тарболл содержит заголовки, npm и corepack. Приложению нужен
+# только `bin/node`, поэтому остальное обрезается, чтобы бандл был меньше.
 #
-# Layout: Vendor/runtimes/node-22.23.5/bin/node
+# Структура: Vendor/runtimes/node-22.23.5/bin/node
 #
-# Usage:
+# Использование:
 #   Scripts/fetch-node-runtime.sh
 
 set -euo pipefail
@@ -26,8 +26,8 @@ ms_log "Node.js $VERSION"
 archive="$MS_DOWNLOADS_DIR/node/$NAME"
 dest="$MS_RUNTIMES_DIR/node-$VERSION"
 
-# nodejs.org publishes SHASUMS256.txt; use it when reachable, otherwise fall
-# back to the TOFU pin in the lock file.
+# nodejs.org публикует SHASUMS256.txt; используем его, если он доступен,
+# иначе берём TOFU-фиксацию из файла блокировки.
 published="$(/usr/bin/curl -fsSL --max-time 60 "$BASE_URL/SHASUMS256.txt" 2>/dev/null \
     | /usr/bin/awk -v name="$NAME" '$2 == name { print $1; exit }' || true)"
 pinned="${published:-$(ms_lock_artifact_sha seerr "$NAME")}"
@@ -46,7 +46,7 @@ else
     ms_step "staged ${dest#$MS_ROOT/}"
 fi
 
-# Build-time tools and headers are not needed at runtime.
+# Инструменты и заголовки времени сборки на рантайме не нужны.
 /bin/rm -rf "$dest/include" "$dest/share/doc" "$dest/share/man" \
     "$dest/share/systemtap" "$dest/lib/node_modules/npm" \
     "$dest/lib/node_modules/corepack" "$dest/bin/npm" "$dest/bin/npx" \

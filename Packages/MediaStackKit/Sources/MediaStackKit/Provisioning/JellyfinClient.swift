@@ -1,10 +1,11 @@
 import Foundation
 
-/// Small client for the Jellyfin server API used by first-run provisioning.
+/// Небольшой клиент API сервера Jellyfin, используемый провижинингом первого
+/// запуска.
 ///
-/// The wizard is deliberately driven through the official startup endpoints so
-/// the server ends in exactly the state a user would produce with the web
-/// wizard, only without showing it.
+/// Мастер намеренно управляется через официальные стартовые эндпоинты, чтобы
+/// сервер оказался ровно в том состоянии, которого пользователь достиг бы с
+/// помощью веб-мастера, только без его показа.
 struct JellyfinClient: Sendable {
     let client: HTTPClient
     let deviceID: String
@@ -29,13 +30,13 @@ struct JellyfinClient: Sendable {
         try await client.getJSON("/System/Info/Public")
     }
 
-    /// Waits until the full Jellyfin API is serving requests.
+    /// Ждёт, пока полный API Jellyfin начнёт обслуживать запросы.
     ///
-    /// Jellyfin 12 first exposes a small setup app on the same port. Its
-    /// `/System/Info/Public` response uses camelCase keys and disappears while
-    /// the main server takes over; the real server answers with PascalCase.
-    /// Requiring the `StartupWizardCompleted` key avoids starting the wizard
-    /// during that handoff.
+    /// Jellyfin 12 сначала показывает небольшое setup-приложение на том же
+    /// порту. Его ответ на `/System/Info/Public` использует ключи в camelCase
+    /// и исчезает, пока основной сервер берёт на себя работу; настоящий
+    /// сервер отвечает в PascalCase. Требование ключа `StartupWizardCompleted`
+    /// не даёт запустить мастер во время этой передачи.
     func waitUntilAPIReady(timeout: TimeInterval = 180) async throws {
         let deadline = Date().addingTimeInterval(timeout)
         var lastError: Error?
@@ -59,7 +60,7 @@ struct JellyfinClient: Sendable {
         ))
     }
 
-    /// Completes the wizard only when it has not been completed before.
+    /// Завершает мастер, только если он ещё не был завершён ранее.
     @discardableResult
     func ensureWizard(
         adminName: String,
@@ -81,8 +82,9 @@ struct JellyfinClient: Sendable {
                 "PreferredMetadataLanguage": .string("ru"),
             ]
         )
-        // Jellyfin 12 creates the first user lazily. `POST /Startup/User`
-        // returns 404 until `GET /Startup/User` has initialized that user.
+        // Jellyfin 12 создаёт первого пользователя лениво. `POST /Startup/User`
+        // возвращает 404, пока `GET /Startup/User` не инициализирует этого
+        // пользователя.
         _ = try await client.getJSON("/Startup/User")
         _ = try await client.postJSON(
             "/Startup/User",
@@ -127,7 +129,8 @@ struct JellyfinClient: Sendable {
         return token
     }
 
-    /// Returns the first key owned by this app, creating it when absent.
+    /// Возвращает первый ключ, принадлежащий этому приложению, создавая его,
+    /// если его нет.
     func findOrCreateAPIKey(appName: String, userToken: String) async throws -> String {
         let existing = try await client.request(
             "GET",
@@ -169,13 +172,14 @@ struct JellyfinClient: Sendable {
         return key
     }
 
-    /// Checks whether a stored token still belongs to a live server key.
+    /// Проверяет, принадлежит ли сохранённый токен всё ещё живому ключу
+    /// сервера.
     ///
-    /// Jellyfin answers `401` for unknown tokens, which is the case after the
-    /// server database is recreated or the key is deleted in the web UI. A
-    /// reachable server that rejects the token is a definitive answer; any
-    /// other error is surfaced so provisioning does not throw away a key just
-    /// because the server was briefly unavailable.
+    /// Jellyfin отвечает `401` на неизвестные токены — это происходит после
+    /// пересоздания базы сервера или удаления ключа в веб-интерфейсе.
+    /// Доступный сервер, отклонивший токен, — определённый ответ; любая
+    /// другая ошибка пробрасывается наружу, чтобы провижининг не выбрасывал
+    /// ключ лишь потому, что сервер был недоступен короткое время.
     func isAPIKeyValid(_ apiKey: String) async throws -> Bool {
         let result = try await client.request(
             "GET",
@@ -204,12 +208,12 @@ struct JellyfinClient: Sendable {
         return try result.json().arrayValue ?? []
     }
 
-    /// Adds a library unless one of the requested paths is already indexed by
-    /// an existing library. When a library with this name exists but does not
-    /// index the folder — the media directory changed while the old library
-    /// keeps its old path — the folder is added to that library instead of
-    /// creating a second library with the same name. Repeating the call is a
-    /// no-op on the server side as well.
+    /// Добавляет медиатеку, если ни один из запрошенных путей ещё не
+    /// индексируется существующей медиатекой. Если медиатека с таким именем
+    /// есть, но не индексирует каталог — медиадиректория сменилась, а старая
+    /// медиатека сохранила старый путь — каталог добавляется в неё вместо
+    /// создания второй медиатеки с тем же именем. Повторный вызов на сервере
+    /// тоже ничего не делает.
     @discardableResult
     func ensureLibrary(
         name: String,
@@ -222,15 +226,16 @@ struct JellyfinClient: Sendable {
         if paths.contains(where: {
             JellyfinLibraryCoverage.covers(locations: locations, path: $0)
         }) {
-            // A library under another name already serves this folder; adding
-            // one more would only duplicate the content in the Jellyfin UI.
+            // Медиатека под другим именем уже обслуживает этот каталог;
+            // добавление ещё одной лишь продублирует содержимое в интерфейсе
+            // Jellyfin.
             return false
         }
         if existing.contains(where: { $0["Name"]?.stringValue == name }) {
-            // Same name, new folder: point the existing library at the folder
-            // rather than creating a duplicate-named library. The server adds
-            // the path unconditionally, so the coverage check above must have
-            // ruled out that any library already indexes it.
+            // То же имя, новый каталог: направляем существующую медиатеку на
+            // каталог вместо создания медиатеки с дублирующимся именем. Сервер
+            // добавляет путь безусловно, поэтому проверка покрытия выше должна
+            // была исключить, что каталог уже индексируется любой медиатекой.
             for path in paths {
                 try await addLibraryPath(name: name, path: path, apiKey: apiKey)
             }
@@ -258,9 +263,9 @@ struct JellyfinClient: Sendable {
         return true
     }
 
-    /// Points an existing virtual folder at one more folder. Jellyfin appends
-    /// the path even when it is already there, so the caller must have checked
-    /// that the library does not index it yet.
+    /// Направляет существующую виртуальную папку ещё на один каталог. Jellyfin
+    /// добавляет путь даже тогда, когда он уже там, поэтому вызывающий должен
+    /// был убедиться, что медиатека ещё не индексирует его.
     private func addLibraryPath(
         name: String,
         path: String,
@@ -299,25 +304,26 @@ struct JellyfinClient: Sendable {
 }
 
 extension JSONValue {
-    /// The `Locations` array of a `/Library/VirtualFolders` entry.
+    /// Массив `Locations` записи `/Library/VirtualFolders`.
     var libraryLocations: [String] {
         self["Locations"]?.arrayValue?.compactMap(\.stringValue) ?? []
     }
 }
 
-/// Decides whether an existing Jellyfin library already indexes a folder.
+/// Решает, индексирует ли существующая медиатека Jellyfin каталог.
 ///
-/// Shared by the connection check and by provisioning so the two can never
-/// disagree: the check must not report a missing library while provisioning
-/// refuses to create a duplicate for the very same path.
+/// Общая для проверки соединения и провижининга, чтобы они никогда не
+/// расходились: проверка не должна сообщать об отсутствующей медиатеке, пока
+/// провижининг отказывается создавать дубликат для того же самого пути.
 enum JellyfinLibraryCoverage {
     static func covers(locations: [String], path: String) -> Bool {
         locations.contains { covers(location: $0, path: path) }
     }
 
-    /// A library at `location` indexes `path` when they are the same folder or
-    /// `path` lives inside it — Jellyfin scans subfolders recursively. A
-    /// sibling such as `/media/Movies2` is not covered by `/media/Movies`.
+    /// Медиатека в `location` индексирует `path`, если это один и тот же
+    /// каталог или `path` лежит внутри него — Jellyfin сканирует подкаталоги
+    /// рекурсивно. Сосед вроде `/media/Movies2` не покрывается
+    /// `/media/Movies`.
     static func covers(location: String, path: String) -> Bool {
         let root = normalize(location)
         let target = normalize(path)

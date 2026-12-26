@@ -56,9 +56,9 @@ enum TestSupport {
         fatalError("No free test port")
     }
 
-    /// Binds and listens on `port` to model a foreign listener; the caller
-    /// owns the returned descriptor. IPv6 listeners are dual-mode, the way the
-    /// Servarr applications bind their wildcard address.
+    /// Привязывается и слушает `port`, моделируя чужой слушатель; вызывающий
+    /// владеет возвращённым дескриптором. Слушатели IPv6 работают в
+    /// двухрежимном режиме — так приложения Servarr привязывают свой wildcard-адрес.
     static func occupy(
         port: Int,
         family: Int32 = AF_INET,

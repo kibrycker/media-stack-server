@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// A small coloured status indicator shared by every screen.
+/// Небольшой цветной индикатор состояния, общий для всех экранов.
 struct StatusDot: View {
     let state: ComponentState
 
@@ -88,7 +88,7 @@ struct IntegrationStateBadge: View {
     }
 }
 
-/// A card with a title and optional trailing content.
+/// Карточка с заголовком и необязательным содержимым справа.
 struct Panel<Content: View, Trailing: View>: View {
     let title: String
     var subtitle: String?

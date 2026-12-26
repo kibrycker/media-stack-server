@@ -1,7 +1,7 @@
 import Foundation
 
-/// Owns every writable path used by the application. All state lives outside the
-/// signed bundle; the bundle is read-only at runtime.
+/// Владеет всеми записываемыми путями приложения. Всё состояние хранится
+/// вне подписанного bundle; в рантайме bundle доступен только для чтения.
 struct DataLayout: Sendable {
     static let appDirectoryName = "Медиа-сервер"
 
@@ -86,7 +86,7 @@ struct DataLayout: Sendable {
             .appendingPathComponent(stamp, isDirectory: true)
     }
 
-    /// Paths that must never point into the application bundle.
+    /// Пути, которые никогда не должны указывать внутрь app bundle.
     var statePaths: [URL] {
         [applicationSupport, logs, caches] + [media, downloads].compactMap { $0 }
     }
@@ -125,8 +125,8 @@ struct DataLayout: Sendable {
         }
     }
 
-    /// Verifies that a directory exists (or can be created) and is writable by
-    /// actually creating and deleting a probe file.
+    /// Проверяет, что каталог существует (или может быть создан) и доступен
+    /// на запись — для этого реально создаётся и удаляется пробный файл.
     func validateWritableDirectory(
         _ url: URL,
         createIfNeeded: Bool = true
@@ -170,8 +170,9 @@ struct DataLayout: Sendable {
         }
     }
 
-    /// True when `url` is the bundle itself or lies inside it. Symlinks are resolved
-    /// first so a link cannot be used to smuggle state into the bundle.
+    /// `true`, если `url` — это сам bundle или путь внутри него. Сначала
+    /// разрешаются симлинки, чтобы через ссылку нельзя было протащить
+    /// состояние внутрь bundle.
     func isInsideBundle(_ url: URL, bundleURL: URL) -> Bool {
         let resolvedURL = url.resolvingSymlinksInPath().standardizedFileURL.path
         let resolvedBundle = bundleURL.resolvingSymlinksInPath()
@@ -180,7 +181,7 @@ struct DataLayout: Sendable {
         return resolvedURL.hasPrefix(resolvedBundle + "/")
     }
 
-    /// Throws if any state path resolves into the application bundle.
+    /// Бросает ошибку, если какой-либо путь состояния указывает внутрь app bundle.
     func validateStateIsOutsideBundle(bundleURL: URL) throws {
         for path in statePaths where isInsideBundle(path, bundleURL: bundleURL) {
             throw MediaStackError.permissionDenied(path: path.path)

@@ -1,10 +1,12 @@
 import Foundation
 
-/// Builds the ordered, idempotent provisioning steps for every component.
+/// Строит упорядоченные идемпотентные шаги провижининга для каждого
+/// компонента.
 ///
-/// Steps are closures instead of classes so the plan stays a value that can be
-/// created from the current settings. The ledger decides which ones already ran;
-/// each step is still written to converge when executed again.
+/// Шаги — это замыкания, а не классы, поэтому план остаётся значением,
+/// которое можно создать из текущих настроек. Ledger решает, какие уже
+/// выполнялись; каждый шаг всё равно написан так, чтобы сходиться при
+/// повторном выполнении.
 struct ProvisioningPlan: Sendable {
     let preparation: ComponentPreparation
 
@@ -67,9 +69,10 @@ struct ProvisioningPlan: Sendable {
             do {
                 try await ensureJellyfinLibraries(client: client, key: key, paths: paths)
             } catch let error as HTTPError where error.isUnauthorized {
-                // Older ledgers already mark `jellyfin.api-key` as completed, so
-                // a token the server no longer knows cannot be replaced by that
-                // step. Recreate it here and retry once.
+                // В более старых ledger `jellyfin.api-key` уже отмечен как
+                // выполненный, поэтому токен, который сервер больше не знает,
+                // не может быть заменён этим шагом. Пересоздаём его здесь и
+                // повторяем попытку один раз.
                 let refreshed = try await jellyfinAPIKey(
                     client: client,
                     preparation: preparation,
@@ -86,12 +89,12 @@ struct ProvisioningPlan: Sendable {
         return [wizard, apiKey, libraries]
     }
 
-    /// Returns a Jellyfin API key that the running server accepts.
+    /// Возвращает API-ключ Jellyfin, который принимает запущенный сервер.
     ///
-    /// The value in Keychain is not trusted forever: a rebuilt database or a
-    /// deleted key leaves it syntactically valid but rejected with `401`. When
-    /// validation fails the key is recreated through an admin session instead
-    /// of silently reusing it.
+    /// Значению в Keychain не доверяют вечно: пересозданная база или
+    /// удалённый ключ оставляют его синтаксически валидным, но отклоняемым
+    /// с `401`. Если проверка не проходит, ключ пересоздаётся через сеанс
+    /// администратора вместо молчаливого переиспользования.
     private func jellyfinAPIKey(
         client: JellyfinClient,
         preparation: ComponentPreparation,
@@ -118,10 +121,10 @@ struct ProvisioningPlan: Sendable {
                 password: password
             )
         } catch let error as HTTPError where error.isUnauthorized {
-            // The stored password simply is not the one the server knows: the
-            // Jellyfin data came from another Mac while the Keychain did not,
-            // or the password was changed in the web UI. Left as a bare `401`
-            // this reads like a broken server instead of a wrong password.
+            // Сохранённый пароль просто не тот, что знает сервер: данные
+            // Jellyfin пришли с другого Mac, а Keychain — нет, или пароль
+            // меняли в веб-интерфейсе. Оставленный как голый `401`, он
+            // читается как сломанный сервер, а не как неверный пароль.
             throw ProvisioningStepError(message: MSLocalization.text(
                 "Пароль администратора Jellyfin не подходит: Jellyfin отклонил вход "
                     + "(HTTP 401). Введите актуальный пароль в настройках "
@@ -149,9 +152,10 @@ struct ProvisioningPlan: Sendable {
         key: String,
         paths: ProvisioningPaths
     ) async throws {
-        // Folders an existing library already indexes, under any name. The
-        // check counts those as covered too, so creating a second library for
-        // the same path would only duplicate the content in the Jellyfin UI.
+        // Каталоги, которые уже индексирует существующая медиатека, под
+        // любым именем. Проверка считает их тоже покрытыми, поэтому создание
+        // второй медиатеки для того же пути лишь продублирует содержимое
+        // в интерфейсе Jellyfin.
         var covered = try await client.libraries(apiKey: key)
             .flatMap(\.libraryLocations)
 
@@ -305,9 +309,10 @@ struct ProvisioningPlan: Sendable {
         return [config, auth, rootFolder, downloadClient]
     }
 
-    /// Creates the Servarr login before the component becomes reachable from
-    /// the local network. A fresh install starts without authentication, so
-    /// binding to all interfaces first would publish an open web UI.
+    /// Создаёт вход в Servarr до того, как компонент станет доступен из
+    /// локальной сети. Чистая установка запускается без аутентификации,
+    /// поэтому привязка ко всем интерфейсам сначала опубликовала бы открытый
+    /// веб-интерфейс.
     private func servarrAuthStep(
         id: ComponentID,
         secretKey: String,
@@ -540,9 +545,9 @@ struct ProvisioningPlan: Sendable {
                 apiKey: apiKey,
                 languages: ["ru", "en"]
             )
-            // An empty health list means Bazarr accepted both *arr instances and
-            // has a language profile assigned; connectivity errors would appear
-            // as root-folder issues here.
+            // Пустой список проблем означает, что Bazarr принял обе инстанции
+            // *arr и назначил языковой профиль; ошибки связи появились бы
+            // здесь как проблемы корневого каталога.
             let issues = try await client.health(apiKey: apiKey)
             if !issues.isEmpty {
                 let summary = issues
@@ -566,9 +571,10 @@ struct ProvisioningPlan: Sendable {
         let preparation = self.preparation
         let id = ComponentID("seerr")
 
-        // Both step ids run the same idempotent closure. `seerr.setup` is new:
-        // ledgers written by older builds already mark `seerr.jellyfin` as
-        // completed, so the new step is what finishes setup on upgrade.
+        // Оба id шагов выполняют одно и то же идемпотентное замыкание.
+        // `seerr.setup` новый: ledger, записанные более старыми сборками, уже
+        // отмечают `seerr.jellyfin` как выполненный, поэтому именно новый шаг
+        // завершает настройку при обновлении.
         let configureJellyfin: @Sendable (ProvisioningContext) async throws -> Void = { context in
             let client = SeerrClient(
                 port: preparation.port(for: id),
@@ -577,11 +583,11 @@ struct ProvisioningPlan: Sendable {
             let jellyfinSettings = try client.jellyfinSettings()
             let host = jellyfinSettings?["ip"]?.stringValue ?? ""
             let storedKey = jellyfinSettings?["apiKey"]?.stringValue ?? ""
-            // A Jellyfin data reset rebuilds the server's keys while Seerr's
-            // section still looks configured: the IP and a syntactically valid
-            // key remain, but the server answers 401. Validate the stored key
-            // against the live server and log in again when it was rejected,
-            // so the link converges instead of staying silently dead.
+            // Сброс данных Jellyfin пересоздаёт ключи сервера, в то время как
+            // секция Seerr всё ещё выглядит настроенной: IP и синтаксически
+            // валидный ключ остаются, но сервер отвечает 401. Проверяем
+            // сохранённый ключ на живом сервере и входим снова, если он
+            // отклонён, чтобы связь сошлась, а не осталась молча мёртвой.
             var stale = host.isEmpty || storedKey.isEmpty
             if !stale {
                 let jellyfin = JellyfinClient(
@@ -599,11 +605,11 @@ struct ProvisioningPlan: Sendable {
                         "Jellyfin admin password was not found"
                     ))
                 }
-                // A plain login is rejected while Seerr still has a host
-                // configured and, even past that guard, would keep the old
-                // key; `reconfigureJellyfin` detaches the media server first
-                // so the sign-in rewrites the key, the admin binding and the
-                // library list.
+                // Обычный вход отклоняется, пока Seerr ещё имеет настроенный
+                // хост, и даже за этой проверкой сохранился бы старый ключ;
+                // `reconfigureJellyfin` сначала отвязывает медиасервер, чтобы
+                // вход переписал ключ, привязку администратора и список
+                // медиатек.
                 try await client.reconfigureJellyfin(
                     hostname: "127.0.0.1",
                     port: preparation.port(for: ComponentID("jellyfin")),
@@ -627,8 +633,9 @@ struct ProvisioningPlan: Sendable {
                 key,
                 for: ProvisioningSecretKey.seerrAPIKey
             )
-            // The API login only fills `settings.jellyfin`; the web wizard
-            // still needs enabled libraries and the initialized flag.
+            // Вход через API заполняет только `settings.jellyfin`;
+            // веб-мастеру всё ещё нужны включённые медиатеки и флаг
+            // инициализации.
             try await client.completeJellyfinSetup(apiKey: key)
         }
 
@@ -706,7 +713,7 @@ struct ProvisioningStepError: Error, LocalizedError {
 }
 
 private extension HTTPError {
-    /// A reachable service rejected our credentials rather than failing.
+    /// Доступный сервис отклонил наши учётные данные, а не упал.
     var isUnauthorized: Bool {
         if case let .status(code, _) = self {
             return code == 401 || code == 403

@@ -2,9 +2,9 @@ import AppKit
 import Foundation
 import Observation
 
-/// Application-wide state: catalog, live component statuses, settings draft,
-/// integrations, logs and updates. Views only read this model and call intents;
-/// domain decisions stay in `MediaStackKit`.
+/// Состояние приложения целиком: каталог, живые статусы компонентов, черновик
+/// настроек, интеграции, логи и обновления. Представления только читают эту
+/// модель и вызывают намерения; доменные решения остаются в `MediaStackKit`.
 @MainActor
 @Observable
 final class AppModel {
@@ -58,20 +58,21 @@ final class AppModel {
     private(set) var state: CatalogState
     private(set) var manifestURL: URL?
     var settingsDraft: AppSettings = .defaults()
-    /// Set by the scene so the menu-bar item can raise the main window through
-    /// the same SwiftUI command the app menu uses.
+    /// Задаётся сценой, чтобы пункт в строке меню мог поднять главное окно через
+    /// ту же команду SwiftUI, что и меню приложения.
     var openMainWindow: () -> Void = {}
-    /// Login-item state as the system reports it, refreshed after every save
-    /// so a change made in System Settings shows up here too.
+    /// Состояние пункта входа, как его сообщает система, обновляемое после
+    /// каждого сохранения, чтобы изменение в Системных настройках тоже
+    /// отражалось здесь.
     private(set) var loginItemState: LoginItemState = .notRegistered
     private(set) var loginItemError: String?
-    /// Password input for the solver proxy. It never becomes part of
-    /// `settingsDraft`; the runtime stores it in the Keychain.
+    /// Ввод пароля для прокси решателя. Он никогда не становится частью
+    /// `settingsDraft`; рантайм хранит его в Keychain.
     var proxyPasswordDraft = ""
     var clearProxyPassword = false
-    /// Manually entered Jellyfin admin password. It never becomes part of
-    /// `settingsDraft`; the runtime stores it in the Keychain, where the
-    /// provisioning steps look for it.
+    /// Вручную введённый пароль администратора Jellyfin. Он никогда не становится
+    /// частью `settingsDraft`; рантайм хранит его в Keychain, где его ищут шаги
+    /// provisioning.
     var jellyfinAdminPasswordDraft = ""
     private(set) var browserOptions: [BrowserOption] = []
     private(set) var settingsIssues: [SettingsIssue] = []
@@ -81,22 +82,22 @@ final class AppModel {
     private(set) var isStartingAll = false
     private(set) var isCheckingIntegrations = false
     private(set) var lastOutcomes: [ComponentID: ProvisioningOutcome] = [:]
-    /// Why the last repair of a link did not help, keyed by link id. Without it
-    /// a failed repair looked exactly like a no-op: the row re-checked and
-    /// repeated the original symptom while the engine's reason was dropped.
+    /// Почему последняя починка связи не помогла, ключ — id связи. Без этого
+    /// неудавшаяся починка выглядела точно как no-op: строка перепроверялась и
+    /// повторяла исходный симптом, а причина движком отбрасывалась.
     private(set) var repairNotes: [String: ProvisioningOutcome] = [:]
 
     var sidebarSelection: SidebarItem = .overview
     var notice: Notice?
 
-    // Onboarding
+    // Онбординг
     private(set) var onboarding = OnboardingState()
     var onboardingStep: OnboardingStep = .welcome
     var onboardingDraft = OnboardingDraft()
     private(set) var onboardingBusy = false
     var showOnboarding = false
 
-    // Logs
+    // Логи
     var logComponent: ComponentID?
     var logSearch = ""
     var logLevels: Set<LogLevel> = Set(LogLevel.allCases)
@@ -104,7 +105,7 @@ final class AppModel {
     private(set) var logEntries: [LogEntry] = []
     private(set) var logsLoading = false
 
-    // Updates
+    // Обновления
     private(set) var appUpdate: AppUpdate?
     private(set) var updatePlan: UpdatePlan?
     private(set) var updateJournal: [UpdateJournalEntry] = []
@@ -113,7 +114,7 @@ final class AppModel {
     private(set) var updatingComponents: Set<String> = []
     private(set) var updateError: String?
 
-    // Manual solver
+    // Ручной проход проверки
     var showManualChallenge = false
     var manualChallengeURL = ""
 
@@ -166,8 +167,8 @@ final class AppModel {
 
     var canUseSparkleUpdater: Bool { AppUpdater.shared.isAvailable }
 
-    /// Opens Sparkle's standard updater UI, which asks for confirmation before
-    /// downloading and installing the application update.
+    /// Открывает стандартный интерфейс апдейтера Sparkle, который спрашивает
+    /// подтверждение перед скачиванием и установкой обновления приложения.
     func checkForAppUpdateWithSparkle() {
         AppUpdater.shared.checkForUpdates()
     }
@@ -185,8 +186,9 @@ final class AppModel {
         configure()
     }
 
-    /// Loads settings, prepares the runtime and starts polling statuses. Safe to
-    /// call from `.task` on every view appearance.
+    /// Загружает настройки, подготавливает рантайм и начинает опрашивать
+    /// статусы. Безопасно вызывать из `.task` при каждом появлении
+    /// представления.
     func configure() {
         guard !configured, let catalog else {
             if case .failed = state {
@@ -245,10 +247,10 @@ final class AppModel {
         }
     }
 
-    /// Checks for updates shortly after launch and then every six hours.
-    /// App updates are only announced; component updates listed in
-    /// `autoUpdateComponents` are applied with the usual backup, health check
-    /// and rollback flow.
+    /// Проверяет обновления вскоре после запуска, а затем каждые шесть часов.
+    /// Обновления приложения только объявляются; обновления компонентов,
+    /// перечисленные в `autoUpdateComponents`, применяются с обычным резервным
+    /// копированием, проверкой здоровья и откатом.
     private func startUpdateScheduling() {
         updateTask?.cancel()
         updateTask = Task { [weak self] in
@@ -265,7 +267,7 @@ final class AppModel {
     }
 
     private func runScheduledUpdatePass(announce: Bool) async {
-        // Do not compete with the first-run provisioning sequence.
+        // Не конкурируем с последовательностью provisioning первого запуска.
         guard onboarding.isCompleted, settingsDraft.updates.checkAutomatically else { return }
         await checkUpdates(announce: announce)
         await applyAutomaticUpdates(announce: announce)
@@ -302,16 +304,17 @@ final class AppModel {
     }
 
     func refreshStatuses() async {
-        // SwiftUI can reset the activation policy at any time; the status
-        // refresh doubles as a heartbeat that puts menu-bar mode back.
+        // SwiftUI может сбросить политику активации в любой момент; обновление
+        // статуса заодно поддерживает режим строки меню.
         runtime.enforceInterfaceMode()
         let updated = await runtime.allStatuses()
         statuses = Dictionary(uniqueKeysWithValues: updated.map { ($0.id, $0) })
         runtime.menuBarController.refresh(menuBarStatus)
     }
 
-    /// Snapshot for the menu-bar indicator: running out of the full component
-    /// list, with crashed/unavailable ones separated so they read red.
+    /// Снимок для индикатора в строке меню: работающих из полного списка
+    /// компонентов, при этом упавшие и недоступные выделены отдельно, чтобы
+    /// читаться красным.
     private var menuBarStatus: MenuBarStatus {
         let states = statuses.values.map(\.state)
         let transitional = states.contains { $0 == .starting || $0 == .stopping }
@@ -348,7 +351,7 @@ final class AppModel {
         }
     }
 
-    // MARK: - Component actions
+    // MARK: - Действия с компонентами
 
     func start(_ id: ComponentID) async {
         guard !busy.contains(id) else { return }
@@ -388,24 +391,25 @@ final class AppModel {
         }
     }
 
-    /// Surfaces the provisioning result the runtime produced while starting or
-    /// restarting one component (pending steps converge on start), so the
-    /// Components tab shows what actually happened to it.
+    /// Показывает результат provisioning, который рантайм получил, запуская или
+    /// перезапуская один компонент (отложенные шаги сходятся при запуске), чтобы
+    /// вкладка «Компоненты» показала, что с ним произошло на самом деле.
     private func noteRuntimeOutcome(for id: ComponentID) {
         guard let outcome = runtime.lastOutcomes[id] else { return }
         lastOutcomes[id] = outcome
     }
 
-    /// Irreversible: deletes the component's data after the view has asked for
-    /// explicit confirmation. The runtime re-checks that it is stopped.
+    /// Необратимо: удаляет данные компонента после того, как представление
+    /// запросило явное подтверждение. Рантайм повторно проверяет, что он
+    /// остановлен.
     func resetData(_ id: ComponentID) async {
         guard !busy.contains(id) else { return }
         busy.insert(id)
         defer { busy.remove(id) }
         do {
             try await runtime.resetComponentData(id)
-            // The old provisioning outcome no longer describes the component:
-            // it is unconfigured again and the next start will set it up.
+            // Прежний результат provisioning больше не описывает компонент:
+            // он снова не настроен, и следующий запуск настроит его заново.
             lastOutcomes.removeValue(forKey: id)
             await refreshStatuses()
             notice = Notice(kind: .success, text: localization[.componentsResetDone])
@@ -421,8 +425,9 @@ final class AppModel {
         do {
             lastOutcomes = try await runtime.startAllAndProvision()
         } catch {
-            // A component that did not come back must surface as an error
-            // notice: «all good» would describe a state the system is not in.
+            // Компонент, который не вернулся, обязан проявиться как уведомление
+            // об ошибке: «всё хорошо» описало бы состояние, которого система не
+            // достигла.
             notice = Notice(kind: .error, text: error.localizedDescription)
             await refreshStatuses()
             return
@@ -499,15 +504,16 @@ final class AppModel {
         }
     }
 
-    // MARK: - Settings
+    // MARK: - Настройки
 
     func refreshSettingsIssues() {
         guard let catalog else { return }
         settingsIssues = settingsDraft.validate(against: catalog)
     }
 
-    /// Re-reads the login item from the system. The stored intent alone would
-    /// keep showing "on" after the user turned the item off in System Settings.
+    /// Снова читает пункт входа из системы. Одного сохранённого намерения
+    /// хватило бы, чтобы продолжать показывать «вкл» после того, как пользователь
+    /// выключил пункт в Системных настройках.
     func refreshLoginItemState() {
         loginItemState = runtime.loginItemState
         loginItemError = runtime.loginItemError
@@ -517,9 +523,9 @@ final class AppModel {
         runtime.openLoginItemSystemSettings()
     }
 
-    /// Connects the menu-bar item to the same intents the window uses, so a
-    /// server started from the tray behaves exactly like one started from the
-    /// UI. The running-state indicator follows every status refresh.
+    /// Подключает пункт в строке меню к тем же намерениям, что и окно, чтобы
+    /// сервер, запущенный из трея, вёл себя ровно так же, как запущенный из
+    /// интерфейса. Индикатор состояния следует за каждым обновлением статуса.
     private func wireMenuBarController() {
         let bar = runtime.menuBarController
         bar.onOpenWindow = { [weak self] in
@@ -568,8 +574,8 @@ final class AppModel {
             proxyPasswordDraft = ""
             clearProxyPassword = false
             jellyfinAdminPasswordDraft = ""
-            // The intent reached the system during apply; show what the system
-            // actually did with it, including a refusal.
+            // Намерение дошло до системы во время apply; показываем, что система
+            // сделала с ним на самом деле, включая отказ.
             refreshLoginItemState()
             if runtime.settings.logging.level != previousLevel {
                 applyLogLevelFilter(runtime.settings.logging.level)
@@ -578,13 +584,14 @@ final class AppModel {
             notice = Notice(kind: .success, text: localization[.actionSave])
             await refreshStatuses()
             if !enteredAdminPassword.isEmpty {
-                // The password only helps once the API key follows it, so repair
-                // Jellyfin right away instead of leaving a link that just became
-                // repairable broken until the user notices the Repair button.
+                // Пароль помогает только тогда, когда за ним следует API-ключ,
+                // поэтому чиним Jellyfin сразу, а не оставляем связь, только что
+                // ставшую починимой, сломанной, пока пользователь не заметит
+                // кнопку «Починить».
                 await repairJellyfinAfterPassword()
             }
         } catch let error as SolverProxyError {
-            // The runtime rolled the proxy back, so show the applied values.
+            // Рантайм откатил прокси, поэтому показываем применённые значения.
             settingsDraft = runtime.settings
             proxyPasswordDraft = ""
             clearProxyPassword = false
@@ -608,7 +615,7 @@ final class AppModel {
         }
     }
 
-    // MARK: - Onboarding
+    // MARK: - Онбординг
 
     func advanceOnboarding() async {
         switch onboardingStep {
@@ -682,7 +689,7 @@ final class AppModel {
         showOnboarding = false
     }
 
-    // MARK: - Integrations
+    // MARK: - Интеграции
 
     func refreshIntegrations() async {
         guard !isCheckingIntegrations else { return }
@@ -713,11 +720,12 @@ final class AppModel {
         await refreshStatuses()
     }
 
-    /// Keeps the engine's own verdict next to the link it belongs to.
+    /// Хранит собственный вердикт движка рядом со связью, к которой он
+    /// относится.
     ///
-    /// An empty outcome list means the provisioning engine is not available
-    /// (the catalog failed to load), which the runtime otherwise reports by
-    /// returning silently — the user would press Repair and see nothing.
+    /// Пустой список результатов означает, что движок provisioning недоступен
+    /// (каталог не загрузился); иначе рантайм сообщает об этом молча —
+    /// пользователь нажал бы «Починить» и ничего не увидел.
     private func noteRepair(
         outcomes: [ComponentID: ProvisioningOutcome],
         links: [IntegrationLink]
@@ -748,10 +756,10 @@ final class AppModel {
         }
     }
 
-    /// Repairs every Jellyfin-owned link after a manually entered admin
-    /// password was stored: that password is exactly what the missing API key
-    /// needs, and the user should not have to discover the Repair button for a
-    /// link that only just became repairable.
+    /// Чинит все связи, принадлежащие Jellyfin, после сохранения вручную
+    /// введённого пароля администратора: именно этого пароля не хватает
+    /// отсутствующему API-ключу, и пользователь не должен искать кнопку
+    /// «Починить» для связи, которая только что получила возможность починки.
     private func repairJellyfinAfterPassword() async {
         let jellyfin = ComponentID("jellyfin")
         let links = IntegrationMap().links.filter { $0.owner == jellyfin }
@@ -763,11 +771,11 @@ final class AppModel {
         await refreshStatuses()
     }
 
-    // MARK: - Logs
+    // MARK: - Логи
 
-    /// The configured level is the default filter of the built-in viewer.
-    /// Records below the threshold stay on disk and can be revealed by the
-    /// level chips.
+    /// Настроенный уровень — фильтр по умолчанию для встроенного просмотрщика.
+    /// Записи ниже порога остаются на диске и могут быть показаны фильтрами
+    /// по уровню.
     private func applyLogLevelFilter(_ level: LogLevel) {
         logLevels = LogLevel.visible(upTo: level)
         if logComponent != nil {
@@ -852,7 +860,7 @@ final class AppModel {
         loadLogs()
     }
 
-    // MARK: - Updates and backups
+    // MARK: - Обновления и резервные копии
 
     func checkUpdates(announce: Bool = false) async {
         guard !checkingUpdates else { return }
@@ -958,7 +966,7 @@ final class AppModel {
         backups = (try? runtime.listBackups()) ?? []
     }
 
-    // MARK: - Manual challenge
+    // MARK: - Ручной проход проверки
 
     func submitManualChallenge(_ result: ManualChallengeResult) async {
         guard let port = runtime.port(for: ComponentID("solver")) else {
@@ -978,7 +986,7 @@ final class AppModel {
         }
     }
 
-    // MARK: - Catalog loading
+    // MARK: - Загрузка каталога
 
     private static func loadCatalog(from url: URL?, localization: Localization) -> CatalogState {
         guard let url else {
@@ -1002,7 +1010,8 @@ final class AppModel {
     }
 }
 
-/// Small wrapper so the failure case is easy to pattern-match and display.
+/// Небольшая обёртка, чтобы случай неудачи было легко сопоставить в switch и
+/// показать.
 struct CatalogIssueList: Sendable, Equatable {
     let issues: [CatalogIssue]
 

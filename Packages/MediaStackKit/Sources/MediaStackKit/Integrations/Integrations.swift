@@ -1,10 +1,11 @@
 import Foundation
 
-/// One first-class connection the app owns and can verify or repair.
+/// Одна основная связь, которой владеет приложение и которую оно может
+/// проверить или починить.
 ///
-/// Links are declared once here and referenced by the provisioning plan through
-/// `stepID`. The UI can therefore show a per-link state without knowing how a
-/// particular component stores its configuration.
+/// Связи объявляются здесь один раз и используются планом провижининга
+/// через `stepID`. Поэтому UI может показывать состояние каждой связи,
+/// не зная, как конкретный компонент хранит свою конфигурацию.
 struct IntegrationLink: Sendable, Identifiable, Hashable {
     enum Kind: String, Sendable {
         case libraries
@@ -20,7 +21,7 @@ struct IntegrationLink: Sendable, Identifiable, Hashable {
     let title: String
     let source: ComponentID
     let target: ComponentID?
-    /// Component whose plan contains the restoring step.
+    /// Компонент, чей план содержит шаг восстановления.
     let owner: ComponentID
     let stepID: String
 }
@@ -43,7 +44,7 @@ struct IntegrationCheck: Sendable, Identifiable, Equatable {
     var id: String { link.id }
 }
 
-/// Static description of every app-managed connection.
+/// Статическое описание всех связей, которыми управляет приложение.
 struct IntegrationMap: Sendable {
     let links: [IntegrationLink]
 
@@ -180,7 +181,8 @@ struct IntegrationMap: Sendable {
     }
 }
 
-/// Verifies the live state of every declared link against the running services.
+/// Проверяет фактическое состояние каждой объявленной связи по
+/// работающим сервисам.
 struct IntegrationInspector: Sendable {
     let preparation: ComponentPreparation
     let map: IntegrationMap
@@ -236,14 +238,15 @@ struct IntegrationInspector: Sendable {
         }
     }
 
-    // MARK: - Checks
+    // MARK: - Проверки
 
     private func checkJellyfinLibraries() async throws -> IntegrationState {
         guard let key = try preparation.secrets.value(
             ProvisioningSecretKey.jellyfinAPIKey
         ) else {
-            // The key is recreated from the admin password, so say which of the
-            // two is missing: "key absent" alone hides the real blocker.
+            // Ключ воссоздаётся из пароля администратора, поэтому нужно
+            // указать, чего именно не хватает: «ключа нет» скрывает
+            // реальную причину.
             let storedPassword = (try? preparation.secrets.value(
                 ProvisioningSecretKey.jellyfinAdminPassword
             )) ?? nil
@@ -274,8 +277,9 @@ struct IntegrationInspector: Sendable {
             settings: preparation.settings,
             layout: preparation.layout
         )
-        // A library counts when its path is the expected folder or contains
-        // it: the name is the user's business, Jellyfin scans recursively.
+        // Библиотека засчитывается, если её путь — это ожидаемая папка
+        // или содержит её: имя — дело пользователя, Jellyfin сканирует
+        // рекурсивно.
         let locations = libraries.flatMap(\.libraryLocations)
         let expected = [paths.movies.path, paths.tv.path]
             + paths.extraLibraries.map(\.path)
@@ -498,9 +502,9 @@ struct IntegrationInspector: Sendable {
                 "Seerr did not receive the Jellyfin API key"
             ))
         }
-        // The key must still be accepted by the server: a Jellyfin data reset
-        // leaves a syntactically valid key that the new server rejects with
-        // 401, which the presence checks above cannot see.
+        // Сервер всё ещё должен принимать ключ: после сброса данных Jellyfin
+        // остаётся синтаксически валидный ключ, который новый сервер
+        // отклоняет с 401 — этого не видят проверки наличия выше.
         let jellyfin = JellyfinClient(
             port: preparation.port(for: ComponentID("jellyfin"))
         )

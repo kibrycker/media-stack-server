@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
 #
-# Stage the Cloudflare solver: Byparr 3.1.1 on CPython 3.14 with the
-# invisible_playwright engine (patched Firefox) pre-fetched into the component.
+# Раскладка облачного солвера: Byparr 3.1.1 на CPython 3.14 с заранее
+# скачанным в компонент движком invisible_playwright (патченный Firefox).
 #
-# Layout:
+# Структура:
 #   Vendor/components/solver/3.1.1/
-#     app/      Byparr source (main.py, src/)
-#     lib/      pip --target packages
-#     engine/   sealed browser engine
-#     solver    launcher (loopback-only defaults; cache under MEDIASTACK_CACHE_DIR)
+#     app/      исходники Byparr (main.py, src/)
+#     lib/      пакеты из pip --target
+#     engine/   запечатанный браузерный движок
+#     solver    лаунчер (по умолчанию только loopback; кэш в MEDIASTACK_CACHE_DIR)
 #
-# Usage:
+# Использование:
 #   Scripts/build-solver.sh
 
 set -euo pipefail
@@ -53,9 +53,9 @@ if [[ ! -d "$dest/lib" || "${MS_FORCE:-0}" == "1" ]]; then
     /bin/rm -rf "$dest/lib"
     /bin/mkdir -p "$dest/lib"
 
-    # Pin the same set as Byparr's pyproject.toml. `fastapi[standard]` is
-    # replaced with plain fastapi+uvicorn: the optional speedups (uvloop,
-    # httptools) are not required and lag behind new CPython releases.
+    # Фиксируем тот же набор, что и в pyproject.toml Byparr. `fastapi[standard]`
+    # заменён на чистые fastapi+uvicorn: необязательные ускорения (uvloop,
+    # httptools) не требуются и отстают от новых выпусков CPython.
     requirements="$MS_VENDOR_DIR/.tmp/byparr-requirements.$$"
     cat > "$requirements" <<'REQ'
 fastapi==0.162.*
@@ -121,8 +121,8 @@ export PYTHONNOUSERSITE=1
 export PYTHONDONTWRITEBYTECODE=1
 export PYTHONPATH="$DIR/lib"
 export PLAYWRIGHT_BROWSERS_PATH="$DIR/browsers"
-# GeoIP and font state are written at runtime. Keep them outside the signed
-# bundle: a write into Contents/Resources invalidates the app signature.
+# Состояние GeoIP и шрифтов записывается во время работы. Держим его вне
+# подписанного бандла: запись в Contents/Resources инвалидирует подпись.
 : "${MEDIASTACK_CACHE_DIR:=${TMPDIR:-/tmp}/mediastack-solver-cache}"
 SOLVER_CACHE_DIR="$MEDIASTACK_CACHE_DIR/playwright"
 /bin/mkdir -p "$SOLVER_CACHE_DIR"

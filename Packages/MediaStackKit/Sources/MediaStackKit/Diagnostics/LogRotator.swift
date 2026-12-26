@@ -1,6 +1,7 @@
 import Foundation
 
-/// Size-based log rotation. Keeps `maxFiles` rotated generations next to the base file.
+/// Ротация журнала по размеру. Хранит до `maxFiles` ротированных поколений
+/// рядом с базовым файлом.
 struct LogRotator: Sendable {
     let maxBytes: Int
     let maxFiles: Int
@@ -10,7 +11,8 @@ struct LogRotator: Sendable {
         self.maxFiles = max(1, maxFiles)
     }
 
-    /// Rotates the file when it reached the limit. Returns true when a rotation happened.
+    /// Ротирует файл, когда он достиг лимита. Возвращает true, если ротация
+    /// произошла.
     @discardableResult
     func rotateIfNeeded(_ url: URL) throws -> Bool {
         let fileManager = FileManager.default

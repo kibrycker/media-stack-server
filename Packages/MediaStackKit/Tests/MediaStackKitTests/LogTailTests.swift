@@ -29,7 +29,7 @@ final class LogTailTests: XCTestCase {
 
     func testDropsPartialFirstLineWhenTruncating() throws {
         let log = root.appendingPathComponent("truncated.log")
-        // 4 KB of filler, then a newline, then the message that matters.
+        // 4 КБ заполнителя, затем перевод строки, затем важное сообщение.
         let filler = String(repeating: "x", count: 4096)
         let text = filler + "\nImportError: numpy is not installed\n"
         try Data(text.utf8).write(to: log)

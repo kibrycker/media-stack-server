@@ -3,10 +3,10 @@ import Darwin
 import Foundation
 import ServiceManagement
 
-/// Registration state of the login item, always read back from the system so
-/// a change made behind the app's back (System Settings, an app update that
-/// moved the bundle) stays visible instead of being masked by the stored
-/// intent.
+/// Состояние регистрации пункта входа, всегда читаемое из системы, чтобы
+/// изменение, сделанное мимо приложения (Системные настройки, обновление,
+/// переместившее бандл), оставалось видимым, а не скрывалось сохранённым
+/// намерением.
 enum LoginItemState: Equatable {
     case enabled
     case notRegistered
@@ -14,12 +14,12 @@ enum LoginItemState: Equatable {
     case notFound
 }
 
-/// Owns the process supervisor and provisioning state for the lifetime of the
-/// application.
+/// Владеет супервизором процессов и состоянием provisioning на всё время
+/// жизни приложения.
 ///
-/// The catalog is loaded by `AppModel`; this type turns it into a concrete
-/// supervisor configuration and provides the shutdown contract used by
-/// `applicationShouldTerminate`.
+/// Каталог загружает `AppModel`; этот тип превращает его в конкретную
+/// конфигурацию супервизора и предоставляет контракт завершения, используемый
+/// в `applicationShouldTerminate`.
 @MainActor
 final class ApplicationRuntime {
     static let shared = ApplicationRuntime()
@@ -27,8 +27,8 @@ final class ApplicationRuntime {
     private(set) var supervisor: ProcessSupervisor?
     private(set) var configurationError: String?
     private(set) var settings: AppSettings = .defaults()
-    /// Last failure of a login-item registration attempt, shown verbatim in
-    /// Settings. Cleared by the next successful attempt.
+    /// Последняя ошибка регистрации пункта входа, показываемая в настройках
+    /// дословно. Сбрасывается следующей успешной попыткой.
     private(set) var loginItemError: String?
     private(set) var preparation: ComponentPreparation?
     private(set) var provisioning: ProvisioningEngine?
@@ -40,8 +40,9 @@ final class ApplicationRuntime {
     private var settingsStore: SettingsStore?
     private let secrets = KeychainSecretStore()
 
-    /// Menu-bar presence: created lazily so the status item only exists once
-    /// the app is configuring itself, not at static init.
+    /// Присутствие в строке меню: создаётся лениво, чтобы статус-пункт
+    /// существовал лишь когда приложение настраивает себя, а не при
+    /// статической инициализации.
     lazy var menuBarController = MenuBarController()
 
     private init() {}
@@ -52,8 +53,9 @@ final class ApplicationRuntime {
         bundle.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0"
     }
 
-    /// Builds the supervisor once. Later calls are ignored so a catalog reload
-    /// cannot leave two owners of the same processes.
+    /// Строит супервизор один раз. Последующие вызовы игнорируются, чтобы
+    /// перезагрузка каталога не оставила двух владельцев одних и тех же
+    /// процессов.
     @discardableResult
     func configure(
         catalog: ComponentCatalog,
@@ -80,8 +82,9 @@ final class ApplicationRuntime {
             self.settingsStore = store
             self.settings = settings
             self.layout = layout
-            // Restore the saved presentation mode as early as the runtime is
-            // built: a menu-bar launch must not flash a Dock icon.
+            // Восстанавливаем сохранённый режим представления как можно раньше,
+            // пока рантайм только строится: запуск в режиме строки меню не должен
+            // мелькать иконкой Dock.
             setInterfaceMode(settings.interfaceMode)
 
             let registry = ManagedComponentRegistry(
@@ -156,8 +159,9 @@ final class ApplicationRuntime {
                 for: settings
             )
 
-            // The hook loads settings at spawn time, so a settings change is
-            // picked up on the next start even before the engine is refreshed.
+            // Хук читает настройки во времени порождения процесса, поэтому
+            // изменение настроек подхватится при следующем запуске ещё до
+            // обновления движка.
             let prepare: @Sendable (ComponentID, Int) throws -> Void = { id, port in
                 let current = (try? SettingsStore(fileURL: layout.settingsFile).load())
                     ?? .defaults()
@@ -211,7 +215,7 @@ final class ApplicationRuntime {
         }
     }
 
-    // MARK: - Lifecycle
+    // MARK: - Жизненный цикл
 
     func startAll() async {
         await supervisor?.startAll()
@@ -221,11 +225,11 @@ final class ApplicationRuntime {
         await supervisor?.stopAll()
     }
 
-    /// Starts every enabled component and then converges its configuration.
+    /// Запускает все включённые компоненты, а затем сводит их конфигурацию.
     ///
-    /// Provisioning only touches components that report `running`; a component
-    /// that failed to start stays untouched and its dependants are skipped by
-    /// the engine.
+    /// Provisioning затрагивает только компоненты, которые отчитываются о
+    /// состоянии `running`; компонент, который не запустился, остаётся нетронутым,
+    /// а его зависимые пропускаются движком.
     @discardableResult
     func startAllAndProvision() async throws -> [ComponentID: ProvisioningOutcome] {
         guard let supervisor else { return [:] }
@@ -236,15 +240,16 @@ final class ApplicationRuntime {
             await supervisor.status(for: id).state.isRunning
         }
         lastOutcomes = outcomes
-        // A Servarr login may have been created just now, so the port can be
-        // opened on the next start rather than during this one.
+        // Учётная запись Servarr могла быть создана только что, поэтому порт
+        // можно открыть при следующем запуске, а не во время этого.
         try await refreshLANBindings()
         return outcomes
     }
 
-    /// Applies bind addresses that only become valid once a component's own
-    /// login exists. Called after provisioning, which may have protected a
-    /// Servarr application that was still listening on loopback.
+    /// Применяет адреса привязки, которые становятся валидными только после
+    /// появления собственной учётной записи компонента. Вызывается после
+    /// provisioning, который мог защитить приложение Servarr, всё ещё слушавшее
+    /// loopback.
     private func refreshLANBindings() async throws {
         guard let supervisor, let layout, let preparation else { return }
         for component in Self.servarrComponents {
@@ -258,9 +263,10 @@ final class ApplicationRuntime {
         }
     }
 
-    /// Creates the login of newly exposed Servarr applications and then opens
-    /// their ports. Without this, enabling LAN access would either expose an
-    /// open web UI or leave the port closed until the next launch.
+    /// Создаёт учётную запись вновь открытых приложений Servarr, а затем
+    /// открывает их порты. Без этого включение доступа из локальной сети либо
+    /// открыло бы веб-интерфейс без защиты, либо оставило бы порт закрытым до
+    /// следующего запуска.
     private func provisionLANAuthentication(exposed: Set<String>) async throws {
         guard let provisioning, let supervisor else { return }
         for component in Self.servarrComponents where exposed.contains(component) {
@@ -280,15 +286,16 @@ final class ApplicationRuntime {
         await supervisor?.isAnyProcessRunning() ?? false
     }
 
-    /// Stops every component with a hard deadline before the app is allowed to exit.
-    /// Returns components that had to be killed after the deadline.
+    /// Останавливает все компоненты с жёстким дедлайном до того, как
+    /// приложению разрешён выход. Возвращает компоненты, которых пришлось
+    /// убить после дедлайна.
     @discardableResult
     func shutdown() async -> [ComponentID] {
         guard let supervisor else { return [] }
         return await supervisor.shutdown(totalDeadline: .seconds(20))
     }
 
-    // MARK: - Component actions
+    // MARK: - Действия с компонентами
 
     func allStatuses() async -> [ComponentStatus] {
         await supervisor?.allStatuses() ?? []
@@ -301,8 +308,9 @@ final class ApplicationRuntime {
     func startComponent(_ id: ComponentID) async throws {
         guard let supervisor else { throw MediaStackError.notRunning(id.rawValue) }
         try await supervisor.start(id)
-        // A freshly started Servarr application may still be missing the login
-        // that must exist before its port can be opened to the network.
+        // Только что запущенное приложение Servarr может всё ещё не иметь
+        // учётной записи, которая должна существовать до открытия его порта
+        // в сети.
         if Self.servarrComponents.contains(id.rawValue) {
             try await provisionLANAuthentication(exposed: [id.rawValue])
         }
@@ -317,15 +325,17 @@ final class ApplicationRuntime {
     func restartComponent(_ id: ComponentID) async throws {
         guard let supervisor else { throw MediaStackError.notRunning(id.rawValue) }
         try await supervisor.restart(id)
-        // A restart is a start too: steps reset while the component was down
-        // (a changed media directory, a reset component) must run now instead
-        // of waiting for «Start all» or an app restart.
+        // Перезапуск — это тоже запуск: шаги, сброшенные пока компонент был
+        // остановлен (изменённый каталог медиатеки, сброшенный компонент),
+        // должны выполниться сейчас, а не ждать «Запустить всё» или перезапуска
+        // приложения.
         try await convergePendingSteps(of: id)
     }
 
-    /// Runs whatever provisioning steps the component still has pending once
-    /// it reports running, so a setting changed while it was stopped reaches
-    /// it on this start (media-directory-reapply: «настройка применяется при
+    /// Выполняет все ещё отложенные шаги provisioning компонента, как только
+    /// он отчитывается о работе, чтобы изменение настройки, сделанное пока он
+    /// был остановлен, добралось до него при этом запуске
+    /// (media-directory-reapply: «настройка применяется при
     /// следующем запуске этого компонента»).
     private func convergePendingSteps(of id: ComponentID) async throws {
         guard let provisioning, let supervisor else { return }
@@ -336,16 +346,17 @@ final class ApplicationRuntime {
         try await refreshLANBindings()
     }
 
-    // MARK: - Data reset
+    // MARK: - Сброс данных
 
-    /// Deletes one component's own data — config, data, cache, its provisioning
-    /// secrets and its ledger progress — so the next start provisions it from
-    /// scratch (proposal.md).
+    /// Удаляет собственные данные одного компонента — конфигурацию, данные,
+    /// кеш, его секреты provisioning и прогресс в журнале — чтобы следующий
+    /// запуск настроил его с нуля (proposal.md).
     ///
-    /// The component must be stopped. The check runs after the user's
-    /// confirmation and covers the design's race: nothing may hold files open
-    /// while the directories are deleted (design.md, decision 3). No auto-stop
-    /// happens here — the UI disables the action instead.
+    /// Компонент должен быть остановлен. Проверка выполняется после
+    /// подтверждения пользователем и покрывает гонку из design.md: пока
+    /// удаляются каталоги, ничто не может держать файлы открытыми (design.md,
+    /// решение 3). Автоостановки здесь нет — вместо этого действие
+    /// отключается в интерфейсе.
     func resetComponentData(_ id: ComponentID) async throws {
         guard let layout, let provisioning else {
             throw MediaStackError.componentUnavailable(
@@ -368,7 +379,7 @@ final class ApplicationRuntime {
         try await resetter.reset(id)
     }
 
-    /// Installed version from the managed layer, or the bundle catalog version.
+    /// Установленная версия из управляемого слоя либо версия из каталога бандла.
     func version(for id: ComponentID) -> String? {
         if let managed = managedRegistry?.installation(for: id) { return managed.version }
         return configuredCatalog?.manifest(for: id)?.version
@@ -381,14 +392,14 @@ final class ApplicationRuntime {
         return URL(string: "http://127.0.0.1:\(port)\(path.hasPrefix("/") ? path : "/" + path)")
     }
 
-    /// Address reachable from another computer on the same network. Only
-    /// meaningful for components the user explicitly exposed.
+    /// Адрес, доступный с другого компьютера в той же сети. Имеет смысл только
+    /// для компонентов, которые пользователь явно открыл.
     func lanWebURL(for id: ComponentID) -> URL? {
         lanWebURL(for: id, settings: settings)
     }
 
-    /// Same as above, but against a draft so settings can preview the address
-    /// before it is applied.
+    /// То же, что выше, но относительно черновика, чтобы настройки могли
+    /// показать адрес до его применения.
     func lanWebURL(for id: ComponentID, settings: AppSettings) -> URL? {
         guard settings.network.allowLANAccess,
               settings.network.lanComponents.contains(id.rawValue),
@@ -448,8 +459,9 @@ final class ApplicationRuntime {
         return settings.port(for: manifest)
     }
 
-    /// Username and generated password for component web UIs that require a
-    /// login. Returns nil until provisioning has stored the secret.
+    /// Имя пользователя и сгенерированный пароль для веб-интерфейсов
+    /// компонентов, требующих входа. Возвращает nil, пока provisioning не
+    /// сохранил секрет.
     func webCredential(for id: ComponentID) -> (username: String, password: String)? {
         guard let access = ProvisioningAccount.webAccess(for: id),
               let password = try? secrets.secret(for: access.secretKey),
@@ -494,8 +506,8 @@ final class ApplicationRuntime {
         )
     }
 
-    /// The environment as it stands after the settings (and the Keychain
-    /// secret) have already been written.
+    /// Окружение в том виде, в каком оно есть после записи настроек (и
+    /// секрета в Keychain).
     private func currentMetadataProxyEnvironment(
         for settings: AppSettings,
         component: String
@@ -520,9 +532,9 @@ final class ApplicationRuntime {
         layout?.logFile(id)
     }
 
-    // MARK: - Diagnostics
+    // MARK: - Диагностика
 
-    /// Collects every known secret so it can be removed from the archive.
+    /// Собирает все известные секреты, чтобы удалить их из архива.
     func exportDiagnostics() throws -> URL {
         guard let layout, let catalog = configuredCatalog else {
             throw MediaStackError.permissionDenied(path: "diagnostics")
@@ -549,7 +561,7 @@ final class ApplicationRuntime {
         )
     }
 
-    // MARK: - Backups and updates
+    // MARK: - Резервные копии и обновления
 
     func backupManager() -> BackupManager? {
         layout.map { BackupManager(layout: $0) }
@@ -599,10 +611,11 @@ final class ApplicationRuntime {
         (try? updateJournal()?.load()) ?? []
     }
 
-    /// URL and key come from Info.plist so a signed release can point at its own
-    /// feed; environment variables make local acceptance runs possible.
-    /// `plistKey` overrides the Info.plist name when it deviates from the
-    /// `MS` + key convention (the appcast URL is stored as `MSAppcastURL`).
+    /// URL и ключ берутся из Info.plist, чтобы подписанный релиз мог указывать
+    /// на собственный appcast; переменные окружения делают возможными локальные
+    /// приёмочные прогоны. `plistKey` переопределяет имя в Info.plist, когда оно
+    /// отклоняется от соглашения `MS` + ключ (адрес appcast хранится как
+    /// `MSAppcastURL`).
     private func updateConfiguration(_ key: String, plistKey: String? = nil) -> String? {
         if let value = ProcessInfo.processInfo.environment["MEDIASTACK_" + key],
            !value.isEmpty {
@@ -626,7 +639,8 @@ final class ApplicationRuntime {
         ).check()
     }
 
-    /// Downloads, verifies and plans component updates. Nothing is installed.
+    /// Скачивает, проверяет и планирует обновления компонентов. Ничего не
+    /// устанавливается.
     func checkComponentUpdates(channel: UpdateChannel) async throws -> UpdatePlan {
         guard let raw = updateConfiguration("COMPONENTS_FEED_URL"),
               let url = URL(string: raw) else {
@@ -686,12 +700,12 @@ final class ApplicationRuntime {
         return destination
     }
 
-    // MARK: - Tools
+    // MARK: - Инструменты
 
-    // MARK: - Login item
+    // MARK: - Пункт входа
 
-    /// Actual registration state, always read from the system — never from
-    /// `settings.launchAtLogin`, which only stores the intent.
+    /// Фактическое состояние регистрации, всегда читаемое из системы — никогда
+    /// из `settings.launchAtLogin`, где хранится лишь намерение.
     var loginItemState: LoginItemState {
         switch SMAppService.mainApp.status {
         case .enabled: .enabled
@@ -701,9 +715,10 @@ final class ApplicationRuntime {
         }
     }
 
-    /// Brings the system registration in line with the stored intent. A
-    /// failure is kept for the UI: a refused registration must be visible,
-    /// not swallowed, and the app must not look registered when it is not.
+    /// Приводит системную регистрацию в соответствие с сохранённым намерением.
+    /// Ошибка сохраняется для интерфейса: отказ в регистрации должен быть виден,
+    /// а не проглочен, и приложение не должно выглядеть зарегистрированным, когда
+    /// оно таковым не является.
     func syncLoginItem(to enabled: Bool) {
         let service = SMAppService.mainApp
         do {
@@ -720,16 +735,16 @@ final class ApplicationRuntime {
         }
     }
 
-    /// Opens the System Settings pane that approves the login item.
+    /// Открывает панель Системных настроек, которая одобряет пункт входа.
     func openLoginItemSystemSettings() {
         SMAppService.openSystemSettingsLoginItems()
     }
 
-    // MARK: - Interface mode
+    // MARK: - Режим интерфейса
 
-    /// The mode saved in settings.json, read without building the whole
-    /// runtime: needed before the first window exists, both to place the app
-    /// early and to decide whether the window should even open.
+    /// Режим, сохранённый в settings.json, читаемый без построения всего
+    /// рантайма: нужен до того, как появится первое окно — и чтобы рано
+    /// разместить приложение, и чтобы решить, должно ли окно вообще открываться.
     static func savedInterfaceMode() -> InterfaceMode {
         let layout = DataLayout.standard()
         guard let settings = try? SettingsStore(fileURL: layout.settingsFile).load() else {
@@ -738,22 +753,22 @@ final class ApplicationRuntime {
         return settings.interfaceMode
     }
 
-    /// Applies the saved mode as early as possible — from
-    /// `applicationWillFinishLaunching`, so the Dock icon never has a reason
-    /// to flash in menu-bar mode.
+    /// Применяет сохранённый режим как можно раньше — из
+    /// `applicationWillFinishLaunching`, чтобы иконка Dock в режиме строки меню
+    /// ни при каких обстоятельствах не мелькала.
     func applyLaunchInterfaceMode() {
         setInterfaceMode(Self.savedInterfaceMode())
     }
 
-    /// Applies where the app presents itself: the Dock (regular) or the menu
-    /// bar (accessory), without touching focus. Called on save and again at
-    /// launch, so the restored mode matches settings.json without a restart.
-    /// The window is never touched — switching is cosmetic and must not
-    /// disturb the servers.
+    /// Задаёт, где приложение показывает себя: Dock (regular) или строка меню
+    /// (accessory), не трогая фокус. Вызывается при сохранении и ещё раз при
+    /// запуске, чтобы восстановленный режим совпадал с settings.json без
+    /// перезапуска. Окно никогда не трогается — переключение косметическое и
+    /// не должно тревожить серверы.
     func applyInterfaceMode(_ mode: InterfaceMode) {
         setInterfaceMode(mode)
         if mode == .menuBar {
-            // Dropping the Dock icon must not drop the open window with it.
+            // Исчезновение иконки Dock не должно унести с собой открытое окно.
             NSApp.activate(ignoringOtherApps: true)
         }
     }
@@ -765,12 +780,12 @@ final class ApplicationRuntime {
         menuBarController.isVisible = mode == .menuBar
     }
 
-    /// The mode currently in effect — what the last apply actually set.
+    /// Режим, действующий сейчас — то, что реально установил последний apply.
     private(set) var appliedInterfaceMode: InterfaceMode = .default
 
-    /// Puts the saved mode back if something else has changed it — SwiftUI
-    /// re-asserts the regular policy while setting up its scenes, which would
-    /// bring the Dock icon back. Cheap enough to call on every status refresh.
+    /// Возвращает сохранённый режим, если что-то его изменило — SwiftUI
+    /// повторно устанавливает regular-политику при построении сцен, из-за чего
+    /// иконка Dock вернулась бы. Дёшево вызывать при каждом обновлении статуса.
     func enforceInterfaceMode() {
         let expected: NSApplication.ActivationPolicy =
             appliedInterfaceMode == .menuBar ? .accessory : .regular
@@ -778,11 +793,12 @@ final class ApplicationRuntime {
         setInterfaceMode(appliedInterfaceMode)
     }
 
-    // MARK: - Settings
+    // MARK: - Настройки
 
-    /// Persists settings and refreshes provisioning. Port and auto-start changes
-    /// require a restart, because the supervisor binds ports when it spawns.
-    /// A proxy-only change restarts just the solver.
+    /// Сохраняет настройки и обновляет provisioning. Изменения портов и
+    /// автозапуска требуют перезапуска, потому что супервизор привязывает порты
+    /// в момент порождения процессов. Изменение только прокси перезапускает
+    /// лишь решатель.
     func apply(
         settings newSettings: AppSettings,
         proxyPassword: String? = nil,
@@ -793,9 +809,9 @@ final class ApplicationRuntime {
             throw MediaStackError.permissionDenied(path: "settings.json")
         }
         let previousSettings = settings
-        // What is running when the user presses Apply: every one of these must
-        // be running again when apply reports success, otherwise the green
-        // notice would describe a state the system is not in.
+        // Что работает, когда пользователь нажимает «Применить»: когда apply
+        // сообщает об успехе, всё это должно снова работать, иначе зелёное
+        // уведомление опишет состояние, которого система не достигла.
         let runningBefore = Set(
             await allStatuses().filter { $0.state == .running }.map(\.id)
         )
@@ -839,10 +855,11 @@ final class ApplicationRuntime {
                     for: ProvisioningSecretKey.solverProxyPassword
                 )
             }
-            // A manually entered Jellyfin admin password lives in the Keychain
-            // like every other secret: it is what lets the app authenticate and
-            // recreate the API key when the stored password is gone (typically
-            // after app data was copied to another Mac).
+            // Вручную введённый пароль администратора Jellyfin живёт в Keychain,
+            // как и любой другой секрет: именно он позволяет приложению
+            // аутентифицироваться и пересоздать API-ключ, когда сохранённого
+            // пароля больше нет (обычно после переноса данных приложения на
+            // другой Mac).
             if let jellyfinAdminPassword, !jellyfinAdminPassword.isEmpty {
                 try secrets.setSecret(
                     jellyfinAdminPassword,
@@ -858,16 +875,18 @@ final class ApplicationRuntime {
         }
         settings = newSettings
 
-        // The login item is a system-side effect of saving: the intent lives
-        // in settings.json, the registration in SMAppService, and this is the
-        // single place where a deliberate change of the intent reaches the
-        // system. An unchanged intent never re-registers — a status the user
-        // turned off in System Settings stays off and keeps being displayed.
+        // Пункт входа — системный эффект сохранения: намерение живёт в
+        // settings.json, регистрация в SMAppService, а здесь единственное место,
+        // где осознанное изменение намерения доходит до системы. Неизменённое
+        // намерение никогда не перерегистрируется — статус, который пользователь
+        // выключил в Системных настройках, остаётся выключенным и продолжает
+        // отображаться.
         if newSettings.launchAtLogin != previousSettings.launchAtLogin {
             syncLoginItem(to: newSettings.launchAtLogin)
         }
-        // The interface mode is a pure presentation switch: apply it right
-        // after the save so the user sees the result without a restart.
+        // Режим интерфейса — чистое переключение представления: применяем его
+        // сразу после сохранения, чтобы пользователь увидел результат без
+        // перезапуска.
         if newSettings.interfaceMode != previousSettings.interfaceMode {
             applyInterfaceMode(newSettings.interfaceMode)
         }
@@ -888,11 +907,12 @@ final class ApplicationRuntime {
             }
         }
 
-        // The ledger records folder-dependent steps as completed, so a changed
-        // directory would otherwise never reach the components: Settings would
-        // show the new paths while Radarr, Sonarr and Jellyfin keep the old
-        // ones. Reset them here; the restart branch below runs them again via
-        // startAllAndProvision, everything else via the converge call after it.
+        // Журнал помечает зависящие от папки шаги как выполненные, поэтому
+        // иначе изменённая папка никогда не добралась бы до компонентов: в
+        // настройках были бы новые пути, а Radarr, Sonarr и Jellyfin оставались
+        // бы на старых. Сбрасываем их здесь; ветка перезапуска ниже выполнит их
+        // снова через startAllAndProvision, а всё остальное — через вызов converge
+        // после неё.
         let mediaDirectoriesChanged =
             newSettings.mediaDirectories != previousSettings.mediaDirectories
         let downloadDirectoryChanged =
@@ -930,8 +950,8 @@ final class ApplicationRuntime {
             let jellyfinID = ComponentID("jellyfin")
             for component in changed {
                 let id = ComponentID(component)
-                // Jellyfin binds every interface on its own; only the address
-                // shown in settings depends on this choice.
+                // Jellyfin сам привязывается ко всем интерфейсам; от этого
+                // выбора зависит только адрес, показываемый в настройках.
                 if id == jellyfinID { continue }
                 if id == seerrID {
                     await supervisor.updateComponentEnvironment(
@@ -982,8 +1002,9 @@ final class ApplicationRuntime {
                     try? settingsStore.save(previousSettings)
                     settings = previousSettings
                     if newSettings.launchAtLogin != previousSettings.launchAtLogin {
-                        // The settings rolled back, so the stored intent did too —
-                        // keep the system registration following the intent.
+                        // Настройки откатились, поэтому откатилось и
+                        // сохранённое намерение — пусть системная регистрация
+                        // следует за намерением.
                         syncLoginItem(to: previousSettings.launchAtLogin)
                     }
                     restoreProxyPassword(previousPassword)
@@ -997,17 +1018,18 @@ final class ApplicationRuntime {
             }
         }
 
-        // A restart can leave a component stopped without any call throwing —
-        // a swallowed restore, a process that dies right after its readiness
-        // check. Such an apply failed, and the user must learn which components
-        // stayed down instead of a green notice.
+        // Перезапуск может оставить компонент остановленным, ни один вызов не
+        // бросив исключения — проглоченное восстановление, процесс, умерший
+        // сразу после проверки готовности. Такой apply не удался, и пользователь
+        // должен узнать, какие компоненты остались остановлены, а не увидеть
+        // зелёное уведомление.
         if networkChanged || proxyChanged || metadataChanged {
             try await requireRunning(before: runningBefore)
         }
     }
 
-    /// Throws when a component that was running before a change is not running
-    /// after it, naming every such component.
+    /// Бросает исключение, если компонент, работавший до изменения, после него
+    /// не работает, называя каждый такой компонент.
     private func requireRunning(
         before previouslyRunning: Set<ComponentID>
     ) async throws {
@@ -1023,13 +1045,13 @@ final class ApplicationRuntime {
         }
     }
 
-    // MARK: - Directory changes
+    // MARK: - Изменения каталогов
 
-    /// Steps that read the media and download folders from settings.
+    /// Шаги, читающие каталоги медиатеки и загрузок из настроек.
     ///
-    /// The ledger records them as completed, so changing a folder in Settings
-    /// does nothing on its own: the components would keep the old paths while
-    /// the UI shows the new ones.
+    /// Журнал помечает их выполненными, поэтому простая смена папки в настройках
+    /// сама по себе ничего не делает: компоненты продолжили бы использовать старые
+    /// пути, пока интерфейс показывает новые.
     private static func directoryDependentSteps(
         media: Bool,
         downloads: Bool
@@ -1054,9 +1076,9 @@ final class ApplicationRuntime {
         }
     }
 
-    /// Runs the reset steps immediately, so the new folders reach the
-    /// components without an app restart. A component that is not running keeps
-    /// its reset progress and converges on the next start.
+    /// Немедленно выполняет сброшенные шаги, чтобы новые папки добрались до
+    /// компонентов без перезапуска приложения. Не работающий компонент сохраняет
+    /// прогресс сброса и сойдётся при следующем запуске.
     private func convergeDirectoryDependentSteps(
         media: Bool,
         downloads: Bool
@@ -1079,8 +1101,8 @@ final class ApplicationRuntime {
         return Set(settings.network.lanComponents)
     }
 
-    /// Components whose bind address the application manages and whose own
-    /// login must therefore exist before the port can be opened.
+    /// Компоненты, адрес привязки которых управляет приложение и чья
+    /// собственная учётная запись поэтому должна существовать до открытия порта.
     static let servarrComponents = ["sonarr", "radarr", "prowlarr"]
 
     private func restoreProxyPassword(_ password: String?) {
@@ -1096,7 +1118,7 @@ final class ApplicationRuntime {
         }
     }
 
-    // MARK: - Integration checks and repair
+    // MARK: - Проверка и починка связей
 
     func integrationChecks() async -> [IntegrationCheck] {
         guard let preparation else { return [] }
@@ -1108,7 +1130,7 @@ final class ApplicationRuntime {
         return await supervisor.status(for: id).state.isRunning
     }
 
-    /// Repairs the link by re-running its owning provisioning step.
+    /// Чинит связь повторным запуском управляющего её шага provisioning.
     @discardableResult
     func repair(links: [IntegrationLink]) async -> [ComponentID: ProvisioningOutcome] {
         guard let provisioning else { return [:] }
@@ -1140,9 +1162,10 @@ final class ApplicationRuntime {
         return outcomes
     }
 
-    // MARK: - Tools
+    // MARK: - Инструменты
 
-    /// Locates bundled helper tools addressed by manifest placeholders.
+    /// Находит встроенные вспомогательные инструменты, адресуемые
+    /// заполнителями манифеста.
     private static func toolPaths(bundle: Bundle) -> [String: String] {
         guard let resources = bundle.resourceURL else { return [:] }
         let candidates = [
@@ -1166,27 +1189,28 @@ final class ApplicationRuntime {
     }
 }
 
-/// Coordinates termination so component processes are gone before the app exits.
+/// Координирует завершение так, чтобы процессы компонентов исчезали до выхода
+/// приложения.
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private var terminationInProgress = false
 
-    /// While true the main window must not be on screen: in menu-bar mode the
-    /// app launches straight into the status bar and shows the window only
-    /// when it is asked for.
+    /// Пока истинно, главное окно не должно быть на экране: в режиме строки
+    /// меню приложение запускается сразу в строку состояния и показывает окно
+    /// только по запросу.
     private var mainWindowSuppressed = false
     private var windowObserver: NSObjectProtocol?
 
-    /// Before the first window is created: in menu-bar mode the app must go
-    /// straight to the status bar instead of flashing a Dock icon.
+    /// До создания первого окна: в режиме строки меню приложение должно сразу
+    /// уходить в строку состояния вместо мелькания иконкой Dock.
     func applicationWillFinishLaunching(_ notification: Notification) {
         ApplicationRuntime.shared.applyLaunchInterfaceMode()
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        // SwiftUI sets up its scenes after this callback and can force the
-        // regular policy back; assert once now, once on the next runloop turn
-        // and once a beat later, after its setup has settled.
+        // SwiftUI настраивает свои сцены после этого колбэка и может вернуть
+        // regular-политику; утверждаем её один раз сейчас, один раз на следующем
+        // повороте runloop и ещё раз чуть позже, когда настройка устоится.
         ApplicationRuntime.shared.enforceInterfaceMode()
         DispatchQueue.main.async {
             ApplicationRuntime.shared.enforceInterfaceMode()
@@ -1198,8 +1222,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         startSuppressingMainWindow()
     }
 
-    /// The Dock icon must not come back when the app is activated — SwiftUI
-    /// may reset the policy at any point during its scene handling.
+    /// Иконка Dock не должна возвращаться, когда приложение активируется —
+    /// SwiftUI может сбросить политику в любой момент во время обработки сцен.
     func applicationDidBecomeActive(_ notification: Notification) {
         ApplicationRuntime.shared.enforceInterfaceMode()
     }
@@ -1208,10 +1232,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         ApplicationRuntime.shared.enforceInterfaceMode()
     }
 
-    /// Hides the main window the moment it tries to appear, without waiting
-    /// for it to be painted: SwiftUI shows the launch window right after
-    /// `didFinishLaunching`, and the key-window notification fires while the
-    /// window is still off-screen, so nothing flashes.
+    /// Скрывает главное окно в момент, когда оно пытается появиться, не дожидаясь
+    /// его отрисовки: SwiftUI показывает стартовое окно сразу после
+    /// `didFinishLaunching`, а уведомление о ключевом окне срабатывает, пока окно
+    /// ещё вне экрана, поэтому ничего не мелькает.
     private func startSuppressingMainWindow() {
         mainWindowSuppressed = true
         NSApp.windows.forEach(hideIfMainWindow)
@@ -1225,20 +1249,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 if self.mainWindowSuppressed {
                     NSApp.windows.forEach(self.hideIfMainWindow)
                 }
-                // Whether the window is being hidden or opened, SwiftUI may
-                // have just reset the activation policy — put it back.
+                // Скрывается ли окно или открывается, SwiftUI мог только что
+                // сбросить политику активации — возвращаем её обратно.
                 self.enforceSavedMode()
             }
         }
     }
 
-    /// Stops hiding: called right before an explicit request for the window
-    /// (tray item, reopen) so the window is allowed to stay.
+    /// Прекращает скрывать: вызывается прямо перед явным запросом окна
+    /// (пункт в трее, повторное открытие), после чего окну разрешено остаться.
     func revealMainWindow() {
         mainWindowSuppressed = false
     }
 
-    /// Spotlight and `open -a` count as an explicit request for the app.
+    /// Spotlight и `open -a` считаются явным запросом приложения.
     func applicationShouldHandleReopen(
         _ sender: NSApplication,
         hasVisibleWindows: Bool
@@ -1248,7 +1272,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func hideIfMainWindow(_ window: NSWindow) {
-        // Panels (alerts), menus and the status bar are not the main window.
+        // Панели (предупреждения), меню и строка состояния — не главное окно.
         guard !(window is NSPanel) else { return }
         let kind = String(describing: type(of: window))
         guard !kind.contains("Menu"),
@@ -1283,7 +1307,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return .terminateLater
     }
 
-    /// Closing the window keeps the servers running; only Cmd+Q stops them.
+    /// Закрытие окна оставляет серверы работающими; останавливает их только Cmd+Q.
     func applicationShouldTerminateAfterLastWindowClosed(
         _ sender: NSApplication
     ) -> Bool {

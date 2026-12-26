@@ -1,8 +1,8 @@
 import Foundation
 import Observation
 
-/// Every user-facing string. Keeping keys in one place makes the RU/EN switch
-/// complete and prevents hard-coded text from leaking into views.
+/// Все строки, видимые пользователю. Хранение ключей в одном месте делает
+/// переключение RU/EN полным и не даёт закреплённым текстам попасть в представления.
 enum L10nKey: String, CaseIterable {
     case appName
     case appSubtitle
@@ -284,7 +284,7 @@ final class Localization {
         String(format: text(key), locale: Locale(identifier: language.rawValue), arguments: arguments)
     }
 
-    // MARK: - Table
+    // MARK: - Таблица
 
     private static let table: [L10nKey: (ru: String, en: String)] = [
         .appName: ("Медиа-сервер", "MediaStack"),

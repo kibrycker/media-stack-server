@@ -1,6 +1,6 @@
 import Foundation
 
-/// Identifies one *arr application and the API version it speaks.
+/// Идентифицирует одну инстанцию *arr и версию её API.
 struct ServarrKind: Sendable, Hashable {
     let rawValue: String
     let apiVersion: String
@@ -39,15 +39,16 @@ enum ServarrConfigFileError: Error, LocalizedError {
     }
 }
 
-/// Owns `config.xml` of a Servarr application.
+/// Владелец `config.xml` приложения Servarr.
 ///
-/// The file must exist before the first start so the app controls the port and
-/// the API key. On later starts only app-managed fields are refreshed; a user's
-/// own changes to other fields are preserved.
+/// Файл должен существовать до первого запуска, чтобы приложение управляло
+/// портом и API-ключом. При последующих запусках обновляются только поля под
+/// управлением приложения; собственные изменения пользователя в других полях
+/// сохраняются.
 enum ServarrConfigFile {
     static let fileName = "config.xml"
 
-    /// The subset of `config.xml` that decides whether the web UI is protected.
+    /// Та часть `config.xml`, которая решает, защищён ли веб-интерфейс.
     struct State: Sendable, Equatable {
         var bindAddress: String
         var authenticationMethod: String
@@ -85,8 +86,8 @@ enum ServarrConfigFile {
             .stringValue
     }
 
-    /// Reads the fields written when the component itself saves its host
-    /// settings (the authentication form does this, for example).
+    /// Считывает поля, которые записывает сам компонент, когда сохраняет
+    /// свои настройки хоста (например, форма аутентификации).
     static func state(in dataDirectory: URL) -> State? {
         let fileURL = url(in: dataDirectory)
         guard let document = try? XMLDocument(
@@ -105,16 +106,16 @@ enum ServarrConfigFile {
         )
     }
 
-    /// `true` when the web UI demands a login from every client, including
-    /// clients on the local network. Only then is binding to all interfaces
-    /// safe.
+    /// `true`, когда веб-интерфейс требует вход от каждого клиента, включая
+    /// клиентов в локальной сети. Только тогда привязка ко всем интерфейсам
+    /// безопасна.
     static func hasWorkingAuthentication(_ state: State) -> Bool {
         let method = state.authenticationMethod.lowercased()
         return (method == "forms" || method == "basic")
             && state.authenticationRequired.lowercased() == "enabled"
     }
 
-    /// Creates or updates `config.xml` and returns the effective API key.
+    /// Создаёт или обновляет `config.xml` и возвращает фактический API-ключ.
     @discardableResult
     static func ensure(
         dataDirectory: URL,
@@ -196,7 +197,7 @@ enum ServarrConfigFile {
     }
 }
 
-/// Client for the Sonarr/Radarr/Prowlarr HTTP API.
+/// Клиент HTTP API Sonarr/Radarr/Prowlarr.
 struct ServarrClient: Sendable {
     let kind: ServarrKind
     let client: HTTPClient
@@ -231,7 +232,7 @@ struct ServarrClient: Sendable {
         (try await client.getJSON("\(prefix)/rootfolder")).arrayValue ?? []
     }
 
-    /// Adds a root folder unless one with the same path exists.
+    /// Добавляет корневой каталог, если каталога с тем же путём нет.
     @discardableResult
     func ensureRootFolder(path: String) async throws -> JSONValue? {
         let existing = try await rootFolders()

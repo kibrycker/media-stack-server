@@ -1,6 +1,6 @@
 import Foundation
 
-/// A component version installed outside the signed app bundle.
+/// Версия компонента, установленная вне подписанного app bundle.
 struct ManagedComponentInstallation: Codable, Sendable, Equatable {
     var id: String
     var version: String
@@ -11,8 +11,8 @@ struct ManagedComponentInstallation: Codable, Sendable, Equatable {
     var componentID: ComponentID { ComponentID(id) }
 }
 
-/// Persistent registry of managed component versions. The bundle remains the
-/// fallback and is never modified.
+/// Постоянный реестр версий управляемых компонентов. Bundle остаётся
+/// резервным вариантом и никогда не изменяется.
 struct ManagedComponentRegistry: Sendable {
     let fileURL: URL
 
@@ -84,9 +84,9 @@ enum ManagedInstallError: Error, Equatable, Sendable, LocalizedError {
     }
 }
 
-/// Installs a verified archive into the managed layer and records it. The app
-/// bundle is read-only here; an update can always be rolled back by restoring
-/// the previous installation from the registry.
+/// Устанавливает проверенный архив в управляемый слой и регистрирует его.
+/// App bundle здесь доступен только для чтения; обновление всегда можно
+/// откатить, восстановив предыдущую установку из реестра.
 struct ManagedComponentInstaller: @unchecked Sendable {
     let layout: DataLayout
     let registry: ManagedComponentRegistry
@@ -119,8 +119,9 @@ struct ManagedComponentInstaller: @unchecked Sendable {
         let payloadRoot = executable
             .deletingLastPathComponent()
 
-        // The executable may sit in a subdirectory (e.g. `Radarr/Radarr`);
-        // keep its parent as the component root so relative files still work.
+        // Исполняемый файл может находиться во вложенной папке
+        // (например, `Radarr/Radarr`); родительская папка становится корнем
+        // компонента, чтобы относительные файлы продолжали работать.
         let resolvedRoot = payloadRoot.standardizedFileURL
         guard resolvedRoot.path.hasPrefix(work.standardizedFileURL.path) else {
             throw ManagedInstallError.unsafeDirectory(resolvedRoot.path)
@@ -148,8 +149,9 @@ struct ManagedComponentInstaller: @unchecked Sendable {
         return installation
     }
 
-    /// Locates the manifest executable in an extracted payload. A depth-first
-    /// search handles archives with one or more top-level folders.
+    /// Ищет исполняемый файл из manifest в распакованном содержимом.
+    /// Поиск в глубину обходит архивы с одной или несколькими
+    /// верхнеуровневыми папками.
     private func findExecutable(named name: String, under root: URL) -> URL? {
         guard let enumerator = fileManager.enumerator(
             at: root,

@@ -1,24 +1,24 @@
 #!/usr/bin/env bash
 #
-# Build the arm64 `unrar` that Bazarr expects under
+# Сборка arm64-версии `unrar`, которую ожидает Bazarr, в
 # app/bin/MacOSX/arm64/unrar/.
 #
-# Bazarr 1.6.2 lists the x86_64 unrar artifact under its own arm64 key in
-# binaries.json and ships that binary in the arm64 directory. On an Apple
-# Silicon Mac without Rosetta, init_binaries() then dies at startup:
+# В Bazarr 1.6.2 артефакт unrar под x86_64 указан под собственным ключом arm64
+# в binaries.json и поставляется в каталоге arm64. На Mac с Apple Silicon без
+# Rosetta init_binaries() падает при старте:
 #
 #   OSError: [Errno 86] Bad CPU type in executable: .../arm64/unrar/unrar
 #
-# We compile unrar from the official RARLAB source instead and rewrite the
-# checksum in binaries.json, so Bazarr keeps using the local binary and never
-# downloads the Intel build.
+# Поэтому мы компилируем unrar из официальных исходников RARLAB и переписываем
+# контрольную сумму в binaries.json, чтобы Bazarr использовал локальный бинарник
+# и никогда не скачивал сборку под Intel.
 #
-# Layout:
+# Структура:
 #   Vendor/components/bazarr/<version>/app/bin/MacOSX/arm64/unrar/
-#     unrar        arm64 build from source
-#     license.txt  upstream license, shipped next to the binary
+#     unrar        arm64-сборка из исходников
+#     license.txt  лицензия апстрима, идёт рядом с бинарником
 #
-# Usage:
+# Использование:
 #   Scripts/build-unrar.sh
 
 set -euo pipefail
@@ -94,17 +94,18 @@ else
     ms_step "arm64 unrar staged at ${dest#$MS_ROOT/}"
 fi
 
-# Pin the source tarball so the build is reproducible and the NOTICE lists it.
+# Фиксируем тарболл с исходниками, чтобы сборка была воспроизводимой, а его
+# запись попадала в NOTICE.
 if [[ ! -f "$archive" ]]; then
     ms_download "$URL" "$archive" "$(ms_lock_artifact_sha bazarr "$(basename "$URL")")"
 fi
 ms_lock_add_artifact bazarr "$URL" "$(ms_sha256 "$archive")" archive
 
-# Bazarr.rejects a local binary whose md5 differs from binaries.json and would
-# download the upstream x86_64 build into the bundle. The checksum cannot be
-# pinned reliably: every codesign pass rewrites the binary and changes its md5.
-# Drop the arm64 entry instead and let the launcher put the bundled directory
-# on PATH - utilities/binaries.py checks PATH before consulting this file.
+# Bazarr отклоняет локальный бинарник, чей md5 отличается от binaries.json, и
+# скачал бы сборку апстрима под x86_64 в бандл. Контрольную сумму нельзя
+# надёжно зафиксировать: каждый проход codesign переписывает бинарник и меняет
+# его md5. Поэтому удаляем запись arm64 и даём лаунчеру добавить каталог
+# бандла в PATH — utilities/binaries.py проверяет PATH до обращения к файлу.
 /usr/bin/python3 - "$MS_COMPONENTS_DIR/bazarr/$bazarr_version/app/bazarr/utilities/binaries.json" <<'PY'
 import json
 import pathlib

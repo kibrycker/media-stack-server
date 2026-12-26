@@ -6,7 +6,7 @@ private enum ProvisioningTestError: Error {
     case boom
 }
 
-/// Records step executions and can fail a given step once.
+/// Записывает выполнения шагов и может один раз провалить указанный шаг.
 private actor StepLog {
     private(set) var entries: [String] = []
     private var failOnce: Set<String> = []
@@ -16,7 +16,7 @@ private actor StepLog {
         failOnce.insert(step)
     }
 
-    /// Fails the next `times` attempts of `step` with the given error.
+    /// Проваливает следующие `times` попыток `step` с заданной ошибкой.
     func failNext(_ step: String, times: Int, with error: Error) {
         failWith[step] = (times, error)
     }
@@ -40,7 +40,7 @@ private actor StepLog {
     func snapshot() -> [String] { entries }
 }
 
-/// Counts how often a step body ran.
+/// Считает, сколько раз выполнялось тело шага.
 private actor AttemptCounter {
     private(set) var value = 0
 
@@ -49,7 +49,7 @@ private actor AttemptCounter {
     }
 }
 
-/// Reports `true` once and `false` afterwards.
+/// Возвращает `true` один раз, а затем `false`.
 private actor OneShotProbe {
     private var fired = false
 
@@ -158,8 +158,8 @@ final class ProvisioningTests: XCTestCase {
             connectionRetryDelay: .zero
         )
 
-        // The component reports ready the whole time: the refused connections
-        // are the startup race of media-directory-reapply defect 3.
+        // Компонент всё время сообщает о готовности: отказы в соединении —
+        // это гонка при запуске из дефекта media-directory-reapply 3.
         let outcome = await engine.provision(ComponentID("sonarr"))
         XCTAssertEqual(outcome, .completed(executed: 1))
         let entries = await log.snapshot()
@@ -210,8 +210,8 @@ final class ProvisioningTests: XCTestCase {
             connectionRetryDelay: .zero
         )
 
-        // The first probe opens the gate, the probe made after the failure
-        // reports the component gone: no retries against a dead process.
+        // Первая проба открывает ворота, проба после сбоя сообщает, что
+        // компонент исчез: повторов против мёртвого процесса нет.
         let outcome = await engine.provision(ComponentID("sonarr")) { _ in
             await readiness.next()
         }
@@ -292,7 +292,7 @@ final class ProvisioningTests: XCTestCase {
         XCTAssertEqual(entries, ["seerr.setup"])
     }
 
-    // MARK: - Schema templates
+    // MARK: - Шаблоны схемы
 
     func testSchemaTemplateSelectsOnlyMatchingImplementation() throws {
         let schema: JSONValue = .array([
@@ -363,7 +363,7 @@ final class ProvisioningTests: XCTestCase {
         XCTAssertEqual(updatedRoot.elements(forName: "EnableHttps").first?.stringValue, "true")
     }
 
-    // MARK: - Jellyfin key recovery
+    // MARK: - Восстановление ключа Jellyfin
 
     func testJellyfinLibrariesRepairReplacesRejectedAPIKey() async throws {
         let stale = "stale-token"
@@ -405,8 +405,8 @@ final class ProvisioningTests: XCTestCase {
         let store = ProvisioningLedgerStore(
             fileURL: layout.stateDirectory.appendingPathComponent("provisioning.json")
         )
-        // Simulate a ledger written by the current release: the key step is
-        // marked done, so a link repair runs only the libraries step.
+        // Имитируем журнал, записанный текущим релизом: шаг ключа помечен
+        // выполненным, поэтому ремонт связи запускает только шаг библиотек.
         try store.save(ProvisioningLedger(components: [
             "jellyfin": ProvisioningProgress(
                 completedSteps: ["jellyfin.wizard", "jellyfin.api-key"]
@@ -447,7 +447,7 @@ final class ProvisioningTests: XCTestCase {
         return String(rest[..<end])
     }
 
-    // MARK: - Helpers
+    // MARK: - Вспомогательные методы
 
     private func step(_ name: String, _ log: StepLog) -> ProvisioningStep {
         ProvisioningStep(id: name) { _ in
@@ -455,7 +455,7 @@ final class ProvisioningTests: XCTestCase {
         }
     }
 
-    // MARK: - Seerr setup
+    // MARK: - Настройка Seerr
 
     func testSeerrEnablesOnlyDisabledLibraries() {
         let settings: JSONValue = .object([

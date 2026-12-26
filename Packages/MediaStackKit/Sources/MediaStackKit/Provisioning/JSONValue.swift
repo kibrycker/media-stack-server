@@ -1,8 +1,9 @@
 import Foundation
 
-/// Minimal dynamic JSON model used to talk to component APIs whose payloads are
-/// large and version-dependent. Decoding into a dynamic value lets the app reuse
-/// the component's own schema instead of hard-coding every field.
+/// Минимальная динамическая модель JSON для общения с API компонентов,
+/// нагрузка которых велика и зависит от версии. Декодирование в динамическое
+/// значение позволяет приложению переиспользовать собственную схему
+/// компонента вместо захардкоживания каждого поля.
 enum JSONValue: Codable, Sendable, Equatable {
     case null
     case bool(Bool)
@@ -115,7 +116,7 @@ extension JSONValue: ExpressibleByDictionaryLiteral {
 }
 
 extension JSONValue {
-    /// Convenience accessor for the `fields` array of Servarr resources.
+    /// Удобный доступ к массиву `fields` ресурсов Servarr.
     func fieldValue(named name: String) -> JSONValue? {
         guard let fields = self["fields"]?.arrayValue else { return nil }
         for field in fields where field["name"]?.stringValue == name {
@@ -124,7 +125,7 @@ extension JSONValue {
         return nil
     }
 
-    /// Returns a copy with one Servarr field replaced, adding it when absent.
+    /// Возвращает копию с заменённым полем Servarr; если поля нет — добавляет его.
     func settingField(named name: String, to value: JSONValue) -> JSONValue {
         guard var object = objectValue, var fields = object["fields"]?.arrayValue else {
             return self
@@ -139,8 +140,8 @@ extension JSONValue {
     }
 }
 
-/// Static snapshot of a component's API schema entry, with the mutable parts
-/// pre-filled. Keeps the dynamic JSON handling in one place.
+/// Статический снимок записи схемы API компонента с предзаполненными
+/// изменяемыми частями. Держит динамическую обработку JSON в одном месте.
 struct APISchemaTemplate: Sendable {
     let name: String
     let implementation: String

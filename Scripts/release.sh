@@ -1,25 +1,25 @@
 #!/usr/bin/env bash
 #
-# One-command release: build, stage the vendored payload, verify, sign,
-# notarize and package a drag-to-Applications DMG.
+# Релиз одной командой: сборка, стейджинг вендоренного содержимого, проверка,
+# подпись, нотаризация и упаковка DMG «перетащи в Applications».
 #
-# Usage:
+# Использование:
 #   Scripts/release.sh
 #
-# Environment:
-#   MS_VERSION=1.0.0            override MARKETING_VERSION
-#   MS_BUILD_DIR=<dir>          output root (default: build/release)
-#   MS_SKIP_VENDOR_VERIFY=1     skip Scripts/verify-vendor.sh
-#   MS_SKIP_SIGN=1              skip signing (local smoke build)
-#   MS_SKIP_NOTARIZE=1          skip notary submission and Gatekeeper checks
-#   MS_SKIP_DMG=1               build and sign the .app only
-#   MS_CLEAN=1                  remove the derived data before building
-#   MS_NOTARY_PROFILE=...       notarytool keychain profile
+# Переменные окружения:
+#   MS_VERSION=1.0.0            переопределяет MARKETING_VERSION
+#   MS_BUILD_DIR=<каталог>      корень вывода (по умолчанию: build/release)
+#   MS_SKIP_VENDOR_VERIFY=1     пропустить Scripts/verify-vendor.sh
+#   MS_SKIP_SIGN=1              пропустить подпись (локальная smoke-сборка)
+#   MS_SKIP_NOTARIZE=1          пропустить отправку в notarytool и проверки Gatekeeper
+#   MS_SKIP_DMG=1               собрать и подписать только .app
+#   MS_CLEAN=1                  удалить DerivedData перед сборкой
+#   MS_NOTARY_PROFILE=...       профиль ключевой цепочки notarytool
 #   APPLE_ID / APPLE_TEAM_ID / APPLE_APP_PASSWORD
-#   MS_SIGN_IDENTITY=...        Developer ID Application identity
-#   MS_APPCAST_URL=...          Sparkle appcast URL baked into Info.plist
-#   MS_COMPONENTS_FEED_URL=...  signed component update manifest URL
-#   MS_UPDATE_PUBLIC_KEY=...    EdDSA public key for Sparkle appcast
+#   MS_SIGN_IDENTITY=...        идентичность Developer ID Application
+#   MS_APPCAST_URL=...          URL appcast Sparkle, запекаемый в Info.plist
+#   MS_COMPONENTS_FEED_URL=...  URL подписанного манифеста обновлений компонентов
+#   MS_UPDATE_PUBLIC_KEY=...    EdDSA-публичный ключ для appcast Sparkle
 
 set -euo pipefail
 
@@ -67,7 +67,7 @@ run_step() {
     record "- [x] $name"
 }
 
-# 1. Notice and vendor audit.
+# 1. NOTICE и аудит вендора.
 run_step "NOTICE regenerated" "$MS_SCRIPTS_DIR/generate-notice.sh"
 if [[ "${MS_SKIP_VENDOR_VERIFY:-0}" == "1" ]]; then
     record "- [ ] verify-vendor.sh skipped by MS_SKIP_VENDOR_VERIFY"
@@ -75,7 +75,7 @@ else
     run_step "Vendored components verified" "$MS_SCRIPTS_DIR/verify-vendor.sh"
 fi
 
-# 2. Release build.
+# 2. Релизная сборка.
 if [[ "${MS_CLEAN:-0}" == "1" ]]; then
     /bin/rm -rf "$derived"
 fi
@@ -96,7 +96,7 @@ built_app="$derived/Build/Products/Release/MediaStackServer.app"
 [[ -d "$built_app" ]] || ms_die "release build did not produce $built_app"
 
 if [[ -n "$version" ]]; then
-    # MARKETING_VERSION from the project is the default; MS_VERSION overrides it.
+    # По умолчанию берётся MARKETING_VERSION из проекта; MS_VERSION переопределяет.
     /usr/bin/plutil -replace CFBundleShortVersionString -string "$version" \
         "$built_app/Contents/Info.plist"
 fi
@@ -104,7 +104,7 @@ fi
 /bin/rm -rf "$app"
 /usr/bin/ditto "$built_app" "$app"
 
-# 3. Stage the vendored payload next to the app resources.
+# 3. Стейджинг вендоренного содержимого рядом с ресурсами приложения.
 stage_payload() {
     local resources="$app/Contents/Resources"
     /bin/mkdir -p "$resources/Components" "$resources/Runtimes" "$resources/Tools"
@@ -141,8 +141,9 @@ PY
         "$resources/MediaStackSupervisorShim"
     /bin/chmod 755 "$resources/MediaStackSupervisorShim"
 
-    # pnpm keeps dev-only links to packages that were pruned. Broken symlinks
-    # make codesign --deep fail, so drop them before signing.
+    # pnpm оставляет ссылки только для dev-пакетов, которые были вычищены.
+    # Битые символические ссылки валят codesign --deep, поэтому удаляем их
+    # до подписи.
     /usr/bin/find "$app" -type l ! -exec /bin/test -e {} \; -delete 2>/dev/null || true
     /usr/bin/find "$app" -name '.DS_Store' -delete 2>/dev/null || true
 }
@@ -153,11 +154,11 @@ if [[ -z "$version" ]]; then
 fi
 build_number="$(/usr/bin/defaults read "$app/Contents/Info" CFBundleVersion 2>/dev/null || echo 1)"
 
-# 4. Structural audit before signing.
+# 4. Структурный аудит до подписи.
 run_step "Bundle verified before signing" \
     "$MS_SCRIPTS_DIR/verify-bundle.sh" "$app" --unsigned
 
-# 5. Signing.
+# 5. Подпись.
 if [[ "${MS_SKIP_SIGN:-0}" == "1" ]]; then
     record "- [ ] Signing skipped by MS_SKIP_SIGN"
     signing="skipped"
@@ -171,7 +172,7 @@ else
     fi
 fi
 
-# 6. Notarize the app before packaging it.
+# 6. Нотаризация приложения до упаковки.
 if [[ "${MS_SKIP_NOTARIZE:-0}" == "1" ]]; then
     record "- [ ] Notarization skipped by MS_SKIP_NOTARIZE"
     notarization="skipped"
@@ -197,7 +198,7 @@ else
     fi
 fi
 
-# 8. Acceptance report.
+# 8. Отчёт приёмки.
 {
     printf '# Отчёт приёмки MediaStack Server %s (%s)\n\n' "$version" "$build_number"
     printf -- '- Дата: %s\n' "$started_at"

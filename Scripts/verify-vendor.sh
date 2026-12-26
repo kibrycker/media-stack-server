@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 #
-# Verify the staged vendor tree against Resources/components.lock.json.
+# Проверка разложенного дерева Vendor против Resources/components.lock.json.
 #
-# Checks: directories exist, component executables are arm64-only, every
-# Mach-O file in a component is arm64 (or universal with an arm64 slice) and
-# portable, every Mach-O is signed, archive checksums match the lock, shared
-# runtimes and ffmpeg are present and runnable.
+# Проверки: каталоги существуют, исполняемые файлы компонентов только под
+# arm64, каждый Mach-O файл в компоненте — arm64 (или universal с arm64-слайсом)
+# и переносим, каждый Mach-O подписан, контрольные суммы архивов совпадают с
+# блокировкой, общие рантаймы и ffmpeg присутствуют и запускаются.
 #
-# Usage:
+# Использование:
 #   Scripts/verify-vendor.sh
 
 set -euo pipefail
@@ -26,7 +26,7 @@ is_macho() {
     /usr/bin/file -b "$1" 2>/dev/null | /usr/bin/grep -q 'Mach-O'
 }
 
-# $1 file, $2 label, $3 strict (1 = arm64-only, 0 = must contain arm64)
+# $1 файл, $2 метка, $3 строго (1 = только arm64, 0 = обязан содержать arm64)
 check_macho() {
     local file="$1" label="$2" strict="${3:-1}" archs bad
 
@@ -73,7 +73,8 @@ PY
 while IFS=$'\t' read -r id version directory executable url sha256; do
     [[ -z "$id" ]] && continue
 
-    # Placeholder entries are components that later phases have not staged yet.
+    # Записи-заглушки — это компоненты, которые более поздние фазы ещё не
+    # расложили.
     if [[ "$version" == "0.0.0-unpinned" ]]; then
         ms_warn "$id: not staged yet (unpinned), skipping"
         continue
@@ -100,8 +101,9 @@ while IFS=$'\t' read -r id version directory executable url sha256; do
         fail "$id: $executable is not executable"
     fi
 
-    # Native libraries shipped inside the component (Python wheels, node
-    # modules, browser engine) must also run on Apple Silicon and be signed.
+    # Нативные библиотеки, поставляемые внутри компонента (wheel'ы Python,
+    # модули node, браузерный движок), тоже должны работать на Apple Silicon
+    # и быть подписаны.
     while IFS= read -r file; do
         is_macho "$file" || continue
         check_macho "$file" "$id: ${file#"$dest"/}" 0

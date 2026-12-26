@@ -1,6 +1,6 @@
 import Foundation
 
-/// How readiness of a component is verified.
+/// Как проверяется готовность компонента.
 struct HealthCheck: Codable, Sendable, Equatable {
     enum Kind: String, Codable, Sendable {
         case http
@@ -11,8 +11,9 @@ struct HealthCheck: Codable, Sendable, Equatable {
     var kind: Kind
     var path: String?
     var expectedStatus: Int
-    /// Additional statuses that still count as ready. Used where the health
-    /// endpoint answers with an auth challenge once the component is secured.
+    /// Дополнительные статусы, которые всё ещё считаются «готово».
+    /// Применяются, когда эндпоинт готовности отвечает auth challenge
+    /// после включения защиты компонента.
     var acceptStatuses: [Int]
     var timeoutSeconds: Double
     var intervalSeconds: Double
@@ -54,13 +55,13 @@ struct HealthCheck: Codable, Sendable, Equatable {
         )
     }
 
-    /// Every status that marks the component ready.
+    /// Все статусы, означающие готовность компонента.
     var acceptedStatuses: [Int] {
         [expectedStatus] + acceptStatuses
     }
 }
 
-/// A pinned release artifact used by the release pipeline and the updater.
+/// Закреплённый артефакт релиза для конвейера релизов и обновлятора.
 struct ComponentArtifact: Codable, Sendable, Equatable {
     enum Kind: String, Codable, Sendable {
         case archive
@@ -80,14 +81,14 @@ struct ComponentArtifact: Codable, Sendable, Equatable {
     }
 }
 
-/// Declarative description of one server component.
+/// Декларативное описание одного серверного компонента.
 struct ComponentManifest: Codable, Sendable, Equatable, Identifiable {
     var id: String
     var displayName: String
     var version: String
-    /// Directory of the component inside `Contents/Resources/Components`.
+    /// Каталог компонента внутри `Contents/Resources/Components`.
     var directory: String
-    /// Executable path relative to `directory`.
+    /// Путь к исполняемому файлу относительно `directory`.
     var executable: String
     var arguments: [String]
     var environment: [String: String]
@@ -162,7 +163,7 @@ struct ComponentManifest: Codable, Sendable, Equatable, Identifiable {
     }
 }
 
-/// Root document of `components.lock.json`.
+/// Корневой документ `components.lock.json`.
 struct ComponentCatalogFile: Codable, Sendable, Equatable {
     var schemaVersion: Int
     var components: [ComponentManifest]
@@ -179,7 +180,7 @@ struct ComponentCatalogFile: Codable, Sendable, Equatable {
     }
 }
 
-/// A single catalog validation failure.
+/// Одна ошибка проверки каталога.
 struct CatalogIssue: Sendable, Equatable, CustomStringConvertible {
     let component: String?
     let message: String

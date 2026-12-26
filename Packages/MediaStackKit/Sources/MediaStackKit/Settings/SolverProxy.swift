@@ -1,8 +1,8 @@
 import Darwin
 import Foundation
 
-/// Builds the environment consumed by Byparr's pydantic settings. The values are
-/// applied only to the solver process.
+/// Строит окружение, которое потребляет pydantic-настройки Byparr. Значения
+/// применяются только к процессу солвера.
 enum SolverProxyEnvironment {
     static func make(
         proxy: ProxySettings,
@@ -23,9 +23,9 @@ enum SolverProxyEnvironment {
     }
 }
 
-/// Standard proxy variables understood by the .NET components (Jellyfin,
-/// Radarr and Sonarr). Unlike the solver variables, these are only built when
-/// the user explicitly selected a component for metadata through the proxy.
+/// Стандартные переменные прокси, понимаемые .NET-компонентами (Jellyfin,
+/// Radarr и Sonarr). В отличие от переменных солвера, они создаются только
+/// когда пользователь явно выбрал компонент для метаданных через прокси.
 enum MetadataProxyEnvironment {
     static func make(
         proxy: ProxySettings,
@@ -41,17 +41,18 @@ enum MetadataProxyEnvironment {
             "HTTP_PROXY": address,
             "ALL_PROXY": address,
             "NO_PROXY": bypass,
-            // Node-based tools read the lowercase spelling; the .NET
-            // components accept both, so one list serves every runtime.
+            // Инструменты на Node читают строчное написание; .NET-компоненты
+            // принимают оба, поэтому одного списка хватает всем рантаймам.
             "no_proxy": bypass,
         ]
     }
 
-    /// Hosts that must never go through the proxy: loopback, link-local and
-    /// the private ranges, plus every address of the local interfaces so that
-    /// component-to-component calls over the LAN stay direct even when a
-    /// runtime ignores CIDR entries in `NO_PROXY`. `extra` appends the
-    /// user's own entries from `proxy.bypassHosts`.
+    /// Хосты, которые никогда не должны идти через прокси: loopback,
+    /// link-local и частные диапазоны, а также все адреса локальных
+    /// интерфейсов, чтобы вызовы между компонентами по локальной сети
+    /// оставались прямыми, даже если рантайм игнорирует записи CIDR в
+    /// `NO_PROXY`. `extra` дописывает собственные записи пользователя из
+    /// `proxy.bypassHosts`.
     static func bypassList(extra: String = "") -> String {
         var hosts: [String] = [
             "127.0.0.1",
@@ -69,14 +70,15 @@ enum MetadataProxyEnvironment {
         return unique.joined(separator: ",")
     }
 
-    /// Splits the user's free-form list on commas, semicolons and whitespace.
+    /// Разбирает свободный список пользователя по запятым, точкам с запятой
+    /// и пробелам.
     static func parseExtraBypass(_ raw: String) -> [String] {
         raw.split { $0 == "," || $0 == ";" || $0.isWhitespace }
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
             .filter { !$0.isEmpty }
     }
 
-    /// IPv4/IPv6 addresses currently assigned to this machine.
+    /// Адреса IPv4/IPv6, назначенные этой машине в данный момент.
     private static func localInterfaceAddresses() -> [String] {
         var addresses: [String] = []
         var ifaddrs: UnsafeMutablePointer<ifaddrs>?
@@ -106,15 +108,16 @@ enum MetadataProxyEnvironment {
                 },
                 as: UTF8.self
             )
-            // The wildcard bind address is not a destination.
+            // Адрес wildcard для bind — это не адрес назначения.
             if host == "0.0.0.0" || host == "::" { continue }
             addresses.append(host)
         }
         return addresses
     }
 
-    /// Injects the credentials into the configured address. `URLComponents`
-    /// percent-encodes reserved characters, so passwords with `@` or `:` work.
+    /// Подставляет учётные данные в настроенный адрес. `URLComponents`
+    /// кодирует зарезервированные символы, поэтому пароли с `@` или `:`
+    /// работают.
     static func authenticatedAddress(
         proxy: ProxySettings,
         password: String?

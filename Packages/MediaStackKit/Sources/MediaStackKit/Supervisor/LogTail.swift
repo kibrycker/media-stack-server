@@ -1,20 +1,22 @@
 import Foundation
 
-/// Reads the end of a component log so a failed start can explain itself.
+/// Читает хвост лога компонента, чтобы при неудачном запуске можно было
+/// объяснить причину.
 ///
-/// The supervisor redirects a component's stdout and stderr into
-/// `~/Library/Logs/…`. When readiness fails, that file is the only place the
-/// real cause is recorded: a dyld error, a Python traceback, a missing library.
-/// On a fresh machine the user has no shell to read it from, so the last lines
-/// are surfaced in the component status instead of a bare timeout message.
+/// Супервизор перенаправляет stdout и stderr компонента в
+/// `~/Library/Logs/…`. Когда проверка готовности проваливается, именно в этом
+/// файле записана настоящая причина: ошибка dyld, traceback в Python,
+/// отсутствующая библиотека. На свежей машине у пользователя нет шелла, чтобы
+/// прочитать его самому, поэтому последние строки выводятся в статусе
+/// компонента вместо сообщения о таймауте.
 enum LogTail {
     static let defaultMaxBytes = 16_384
     static let defaultMaxLines = 12
     static let maxLineLength = 400
 
-    /// Returns the last `maxLines` non-empty lines of `url`, reading at most
-    /// `maxBytes` from the end of the file. Returns an empty string when the
-    /// file is missing or unreadable.
+    /// Возвращает последние `maxLines` непустых строк `url`, читая не более
+    /// `maxBytes` с конца файла. Возвращает пустую строку, если файл
+    /// отсутствует или нечитаем.
     static func read(
         at url: URL,
         maxBytes: Int = defaultMaxBytes,
@@ -33,7 +35,7 @@ enum LogTail {
         guard let data = try? handle.readToEnd(), !data.isEmpty else { return "" }
         guard var text = String(data: data, encoding: .utf8) else { return "" }
 
-        // A partial first line would be a fragment of a message, not a message.
+        // Обрезанная первая строка была бы фрагментом сообщения, а не сообщением.
         if start > 0, let firstNewline = text.firstIndex(of: "\n") {
             text = String(text[text.index(after: firstNewline)...])
         }

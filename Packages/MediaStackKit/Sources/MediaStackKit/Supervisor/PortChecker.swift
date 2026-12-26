@@ -2,18 +2,18 @@ import Darwin
 import Foundation
 
 enum PortChecker {
-    /// True when the TCP port can be bound locally on every address a
-    /// component may listen on.
+    /// Истина, когда TCP-порт можно занять локально на каждом адресе,
+    /// на котором может слушать компонент.
     ///
-    /// Components bind the IPv6 wildcard (`[::]`, what Servarr uses), the IPv4
-    /// wildcard or the IPv4 loopback, and probing one of them does not see the
-    /// others: macOS happily binds `127.0.0.1` while a dual-mode `[::]`
-    /// listener still holds the port. Such a probe reports a busy port as free,
-    /// the next spawn races the old socket and dies with “address already in
-    /// use”. Every address family is therefore probed in turn with the same
-    /// `SO_REUSEADDR` behaviour the servers themselves use, so a port counts as
-    /// free only when none of them is taken (old connections in TIME_WAIT do
-    /// not count).
+    /// Компоненты занимают IPv6 wildcard (`[::]`, как делает Servarr),
+    /// IPv4 wildcard или IPv4 loopback, и проверка одного из них не видит
+    /// остальные: macOS без труда занимает `127.0.0.1`, пока двойной
+    /// слушатель `[::]` всё ещё держит порт. Такая проверка сочтёт занятый
+    /// порт свободным, следующий запуск вступит в гонку со старым сокетом и
+    /// умрёт с «address already in use». Поэтому семейства адресов
+    /// проверяются по очереди с тем же поведением `SO_REUSEADDR`, что и у
+    /// самих серверов: порт считается свободным, только если он не занят ни
+    /// на одном адресе (старые соединения в TIME_WAIT не учитываются).
     static func isFree(port: Int) -> Bool {
         guard (1...65535).contains(port) else { return false }
         return probe(port: port, family: AF_INET6, host: nil) != .busy
@@ -22,12 +22,12 @@ enum PortChecker {
     }
 
     private enum ProbeResult {
-        /// Nothing is bound to this address: the port is free.
+        /// Ничего не привязано к этому адресу: порт свободен.
         case free
-        /// A listener holds this address.
+        /// Слушатель держит этот адрес.
         case busy
-        /// The address family is unavailable on this machine, so nothing can
-        /// be listening on it either.
+        /// Семейство адресов недоступно на этой машине, поэтому на нём
+        /// тоже ничего не может слушать.
         case unavailable
     }
 
@@ -40,8 +40,9 @@ enum PortChecker {
         }
         defer { close(descriptor) }
 
-        // A port with no listener is free even if old connections are in
-        // TIME_WAIT, so match the reuse behaviour of the servers we probe.
+        // Порт без слушателя свободен, даже если старые соединения в
+        // TIME_WAIT, поэтому настраиваем повторное использование так же,
+        // как делают проверяемые нами серверы.
         var reuse: Int32 = 1
         setsockopt(
             descriptor,
@@ -52,7 +53,7 @@ enum PortChecker {
         )
 
         if family == AF_INET6 {
-            // A zeroed address is the IPv6 wildcard.
+            // Нулевой адрес — это IPv6 wildcard.
             var address = sockaddr_in6()
             address.sin6_len = UInt8(MemoryLayout<sockaddr_in6>.size)
             address.sin6_family = sa_family_t(AF_INET6)
@@ -95,13 +96,13 @@ enum PortChecker {
         case EAFNOSUPPORT, EPROTONOSUPPORT, EADDRNOTAVAIL:
             return .unavailable
         default:
-            // An unexpected failure must not read as “free”: waiting for the
-            // port is harmless, spawning into a socket that is still held is not.
+            // Неожиданная ошибка не должна читаться как «свободно»: ждать
+            // порт безвредно, а запуск в сокет, который ещё держат, — нет.
             return .busy
         }
     }
 
-    /// True when a TCP connection to the loopback port succeeds within the timeout.
+    /// Истина, если TCP-соединение с loopback-портом укладывается в таймаут.
     static func canConnect(
         port: Int,
         host: String = "127.0.0.1",

@@ -1,7 +1,7 @@
 import Foundation
 
-/// Removes known secrets and common credential patterns from text before it is
-/// written to a diagnostic archive.
+/// Удаляет известные секреты и распространённые шаблоны учётных данных из
+/// текста перед записью в архив диагностики.
 struct SecretRedactor: Sendable {
     var secrets: [String]
     var replacement: String

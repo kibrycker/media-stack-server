@@ -19,7 +19,7 @@ final class SupervisorTests: XCTestCase {
         try? FileManager.default.removeItem(at: root)
     }
 
-    // MARK: - Spawn
+    // MARK: - Запуск
 
     func testSpawnUsesOwnProcessGroupAndRedirectsOutput() async throws {
         let script = try makeScript(
@@ -177,7 +177,7 @@ final class SupervisorTests: XCTestCase {
         XCTAssertTrue(updated)
     }
 
-    // MARK: - Readiness
+    // MARK: - Готовность
 
     func testProcessThatNeverBecomesReadyIsNotConsideredRunning() async throws {
         let pidFile = root.appendingPathComponent("timeout.pid")
@@ -204,7 +204,7 @@ final class SupervisorTests: XCTestCase {
                 expectedOutputPrefix: "ready"
             )
         )
-        // Pass the pid file to the main process.
+        // Передаём pid-файл главному процессу.
         var manifests = [manifest]
         manifests[0].arguments = [pidFile.path]
 
@@ -235,7 +235,7 @@ final class SupervisorTests: XCTestCase {
         XCTAssertTrue(gone, "unready process must be terminated")
     }
 
-    // MARK: - Termination
+    // MARK: - Завершение
 
     func testHTTPReadinessContract() async throws {
         let script = try makeScript(name: "http-server", content: httpServerScript)
@@ -408,7 +408,7 @@ final class SupervisorTests: XCTestCase {
         XCTAssertFalse(anyRunning)
     }
 
-    // MARK: - Crash handling
+    // MARK: - Обработка сбоев
 
     func testWatchdogShimSweepsGroupWhenOwnerDies() async throws {
         let repositoryRoot = URL(fileURLWithPath: #filePath)
@@ -458,8 +458,8 @@ final class SupervisorTests: XCTestCase {
         XCTAssertNotEqual(componentPID, spawned.pid, "component runs behind the shim")
         XCTAssertTrue(TestSupport.pidExists(componentPID))
 
-        // Simulate an abrupt application death: the write end closes and the
-        // shim must terminate the whole group without any help from the app.
+        // Имитируем внезапную смерть приложения: записывающий конец закрывается,
+        // и шим должен завершить всю группу без помощи приложения.
         let writeFD = try XCTUnwrap(spawned.watchdogWriteFD)
         close(writeFD)
 
@@ -574,7 +574,7 @@ final class SupervisorTests: XCTestCase {
         XCTAssertFalse(anyRunning)
     }
 
-    // MARK: - Dependencies
+    // MARK: - Зависимости
 
     func testDependenciesControlStartAndStopOrder() async throws {
         let jellyfinScript = try makeScript(name: "jellyfin", content: sleepScript)
@@ -624,7 +624,7 @@ final class SupervisorTests: XCTestCase {
         XCTAssertEqual(jellyfinStopped.state, .stopped)
     }
 
-    // MARK: - Ports and single instance
+    // MARK: - Порты и одиночный экземпляр
 
     func testOccupiedPortBlocksStart() async throws {
         let script = try makeScript(name: "fake-server", content: sleepScript)
@@ -652,9 +652,9 @@ final class SupervisorTests: XCTestCase {
     }
 
     func testIPv6OccupiedPortBlocksStart() async throws {
-        // Regression: a dual-mode [::] listener is invisible to an IPv4-only
-        // probe, so the spawn raced the old socket and died with
-        // «address already in use».
+        // Регрессия: двухрежимный слушатель [::] невидим для проверки,
+        // работающей только с IPv4, поэтому запуск вступал в гонку за старый
+        // сокет и умирал с «address already in use».
         let script = try makeScript(name: "fake-server-v6", content: sleepScript)
         let port = TestSupport.freePort()
         let listener = try TestSupport.occupy(port: port, family: AF_INET6)
@@ -701,8 +701,8 @@ final class SupervisorTests: XCTestCase {
 
         try await supervisor.start(ComponentID("main"))
         try await supervisor.start(ComponentID("dependent"))
-        // The dependent cannot start again: its restore failure must surface
-        // instead of leaving it stopped under a successful restart.
+        // Зависимый не может запуститься снова: ошибка его восстановления должна
+        // проявиться, а не оставить его остановленным при успешном перезапуске.
         try FileManager.default.removeItem(at: dependentScript)
 
         do {
@@ -737,7 +737,7 @@ final class SupervisorTests: XCTestCase {
         XCTAssertNoThrow(try SingleInstanceLock(path: path))
     }
 
-    // MARK: - Helpers
+    // MARK: - Вспомогательные методы
 
     private var versionHealth: HealthCheck {
         HealthCheck(

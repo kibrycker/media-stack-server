@@ -1,39 +1,40 @@
 import AppKit
 
-/// Live summary the model hands to the menu-bar item: how many servers run
-/// out of the full list, whether something is broken, and whether a
-/// start/stop is in flight.
+/// Живая сводка, которую модель передаёт пункту в строке меню: сколько серверов
+/// работает из полного списка, сломано ли что-то и идёт ли прямо сейчас
+/// запуск или остановка.
 struct MenuBarStatus: Equatable {
     var running: Int = 0
     var total: Int = 0
-    /// Crashed or unavailable components — the count that must read red.
+    /// Упавшие или недоступные компоненты — счётчик, который должен быть красным.
     var problems: Int = 0
-    /// A start/stop is running right now.
+    /// Прямо сейчас идёт запуск или остановка.
     var busy: Bool = false
 
     static let empty = MenuBarStatus()
 }
 
-/// The menu-bar presence of the app: a single status item whose menu is the
-/// entry point when the app runs without a Dock icon — open the window, start
-/// or stop every server, quit. In Dock mode the item stays hidden.
+/// Присутствие приложения в строке меню: один статус-пункт, чьё меню становится
+/// точкой входа, когда приложение работает без иконки в Dock — открыть окно,
+/// запустить или остановить все серверы, выйти. В режиме Dock пункт скрыт.
 @MainActor
 final class MenuBarController: NSObject, NSMenuDelegate {
     private let statusItem: NSStatusItem
     private let localization = Localization()
 
-    /// Set by the app model: opening goes through the same SwiftUI window
-    /// command the app menu uses, so no second window path exists.
+    /// Задаётся моделью приложения: открытие идёт через ту же команду окна
+    /// SwiftUI, что и в меню приложения, поэтому второго пути к окну нет.
     var onOpenWindow: (() -> Void)?
     var onStartAll: (() -> Void)?
     var onStopAll: (() -> Void)?
 
-    /// Live snapshot read when the menu opens and after every status refresh.
+    /// Живой снимок, который читается при открытии меню и после каждого
+    /// обновления статуса.
     var stateProvider: () -> MenuBarStatus = { .empty }
 
     private var status = MenuBarStatus.empty
-    /// While a start/stop is in flight the dot blinks so the invisible app
-    /// visibly shows that something is happening.
+    /// Пока запуск или остановка в полёте, точка мигает, чтобы невидимое
+    /// приложение заметно показывало, что что-то происходит.
     private var blinkOn = true
     private var blinkTimer: Timer?
 
@@ -77,8 +78,8 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         return item
     }
 
-    /// Applies a fresh snapshot: updates the dot, the running counter and the
-    /// blink timer. Called by the model after every status refresh.
+    /// Применяет свежий снимок: обновляет точку, счётчик работающих серверов и
+    /// таймер мигания. Вызывается моделью после каждого обновления статуса.
     func refresh(_ newStatus: MenuBarStatus? = nil) {
         if let newStatus {
             status = newStatus
@@ -106,15 +107,15 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         }
     }
 
-    /// The icon is tinted instead of carrying a dot or a counter: the width
-    /// never changes, so blinking cannot make the icon jump sideways. The
-    /// colour is the state — red when something crashed, green when everything
-    /// runs, yellow otherwise — and while a start/stop is in flight it blinks
-    /// between that colour and grey.
+    /// Иконка получает оттенок вместо точки или счётчика: ширина никогда не
+    /// меняется, поэтому мигание не заставляет иконку подпрыгивать вбок. Цвет —
+    /// это состояние: красный при падении, зелёный когда всё работает, жёлтый в
+    /// остальных случаях, а пока идёт запуск или остановка — мигает между этим
+    /// цветом и серым.
     ///
-    /// The colour is baked into the image: `contentTintColor` is ignored by
-    /// status-bar buttons, so the glyph is drawn and filled with the state
-    /// colour via source-atop compositing.
+    /// Цвет запечён в изображение: `contentTintColor` игнорируется кнопками
+    /// строки меню, поэтому глиф рисуется и заливается цветом состояния через
+    /// композитинг source-atop.
     private func updateIcon() {
         guard let button = statusItem.button else { return }
         button.image = tintedIcon(currentTint())
@@ -137,8 +138,8 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     }
 
     private func stateColor() -> NSColor {
-        // Nothing known yet (catalog not loaded): stay neutral instead of
-        // claiming a state.
+        // Пока ничего не известно (каталог не загружен): остаёмся нейтральными
+        // вместо заявления о каком-либо состоянии.
         guard status.total > 0 else { return .labelColor }
         if status.problems > 0 { return .systemRed }
         if status.running >= status.total { return .systemGreen }
@@ -150,8 +151,8 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         return .disabledControlTextColor
     }
 
-    /// The tooltip is where the "N of M" counter lives: the icon itself stays
-    /// a single glyph.
+    /// Во всплывающей подсказке живёт счётчик «N из M»: сама иконка остаётся
+    /// одним глифом.
     private func tooltipText() -> String {
         let counter = " (\(status.running)/\(status.total))"
         if status.busy {
@@ -179,7 +180,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         refresh(state)
     }
 
-    // MARK: - Actions
+    // MARK: - Действия
 
     @objc private func openWindow() {
         onOpenWindow?()
@@ -195,7 +196,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     }
 
     @objc private func quit() {
-        // The same termination path as Cmd+Q: servers stop before the app exits.
+        // Тот же путь завершения, что и Cmd+Q: серверы останавливаются до выхода приложения.
         NSApp.terminate(nil)
     }
 }

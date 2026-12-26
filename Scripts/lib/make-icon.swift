@@ -1,13 +1,13 @@
 #!/usr/bin/env swift
 //
-// Renders the MediaStack Server app icon at 1024×1024.
+// Рендерит иконку приложения MediaStack Server размером 1024×1024.
 //
-// Usage:
+// Использование:
 //   swift Scripts/lib/make-icon.swift path/to/AppIcon-1024.png
 //
-// The icon follows the macOS Big Sur grid: a rounded square inset from the
-// canvas, a graphite→black gradient and a stack of media tiles with a play
-// triangle on the front one.
+// Иконка следует сетке macOS Big Sur: скруглённый квадрат с отступом от
+// краёв холста, градиент графит→чёрный и стопка медиа-плиток с треугольником
+// воспроизведения на передней.
 
 import AppKit
 
@@ -49,7 +49,7 @@ let rect = NSRect(x: inset, y: inset, width: canvas - inset * 2, height: canvas 
 let radius = rect.width * 0.2237
 let body = NSBezierPath(roundedRect: rect, xRadius: radius, yRadius: radius)
 
-// Soft shadow under the body.
+// Мягкая тень под корпусом.
 NSGraphicsContext.saveGraphicsState()
 let shadow = NSShadow()
 shadow.shadowColor = NSColor.black.withAlphaComponent(0.55)
@@ -60,14 +60,14 @@ NSColor(srgbRed: 0.02, green: 0.02, blue: 0.02, alpha: 1).setFill()
 body.fill()
 NSGraphicsContext.restoreGraphicsState()
 
-// Graphite body gradient.
+// Градиент графитового корпуса.
 NSGraphicsContext.saveGraphicsState()
 body.addClip()
 let top = NSColor(srgbRed: 0.16, green: 0.16, blue: 0.18, alpha: 1)
 let bottom = NSColor(srgbRed: 0.01, green: 0.01, blue: 0.015, alpha: 1)
 NSGradient(starting: top, ending: bottom)?.draw(in: rect, angle: -90)
 
-// Top highlight.
+// Световое пятно сверху.
 let highlight = NSGradient(
     colors: [
         NSColor.white.withAlphaComponent(0.10),
@@ -77,12 +77,12 @@ let highlight = NSGradient(
 highlight?.draw(in: NSRect(x: rect.minX, y: rect.midY, width: rect.width, height: rect.height / 2), angle: -90)
 NSGraphicsContext.restoreGraphicsState()
 
-// Thin rim light keeps the icon readable on dark backgrounds.
+// Тонкая отбивка по контуру — иконка остаётся читаемой на тёмном фоне.
 NSColor.white.withAlphaComponent(0.12).setStroke()
 body.lineWidth = 2
 body.stroke()
 
-// Stacked media tiles, offset towards the top right.
+// Стопка медиа-плиток со сдвигом вправо вверх.
 let tileSize: CGFloat = 420
 let tileRadius: CGFloat = 92
 let center = NSPoint(x: rect.midX, y: rect.midY)
@@ -111,7 +111,7 @@ for (index, offset) in backOffsets.enumerated() {
     path.stroke()
 }
 
-// Front tile with a soft inner shadow.
+// Передняя плитка с мягкой внутренней тенью.
 let frontRect = tileRect(offset: 0)
 let front = NSBezierPath(roundedRect: frontRect, xRadius: tileRadius, yRadius: tileRadius)
 NSGraphicsContext.saveGraphicsState()
@@ -135,7 +135,7 @@ NSColor.white.withAlphaComponent(0.55).setStroke()
 front.lineWidth = 2
 front.stroke()
 
-// Play triangle centred on the front tile.
+// Треугольник воспроизведения по центру передней плитки.
 let triangleHeight: CGFloat = 168
 let triangleWidth = triangleHeight * 0.87
 let triangle = NSBezierPath()

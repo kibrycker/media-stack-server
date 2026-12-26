@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
-# Shared helpers for the vendoring pipeline.
+# Общие помощники конвейера вендоринга.
 #
-# Source this file from a script; do not execute it:
+# Подключайте этот файл из скрипта, не запускайте напрямую:
 #   source "$(dirname "$0")/lib/common.sh"
 #
-# Environment:
-#   MS_VENDOR_DIR     staging root (default: <repo>/Vendor)
-#   MS_DOWNLOADS_DIR  archive cache (default: <vendor>/downloads)
-#   MS_FORCE=1        re-download and re-extract even if the target exists
-#   MS_SKIP_SMOKE=1   skip executable smoke tests (CI cross-checks only)
+# Переменные окружения:
+#   MS_VENDOR_DIR     корень стейджинга (по умолчанию: <репо>/Vendor)
+#   MS_DOWNLOADS_DIR  кэш архивов (по умолчанию: <vendor>/downloads)
+#   MS_FORCE=1        заново скачать и распаковать, даже если цель существует
+#   MS_SKIP_SMOKE=1   пропустить smoke-тесты исполнимых файлов (в CI только
+#                     перекрёстная проверка)
 
 if [[ -n "${MS_COMMON_SH_LOADED:-}" ]]; then
     return 0
@@ -74,17 +75,17 @@ ms_sha256() {
     /usr/bin/shasum -a 256 "$1" | /usr/bin/awk '{print $1}'
 }
 
-# Print the pinned sha256 for a component artifact whose URL contains the
-# given substring. Prints nothing when the artifact is not pinned yet.
+# Печатает зафиксированный sha256 артефакта компонента, URL которого содержит
+# заданную подстроку. Ничего не печатает, если артефакт ещё не зафиксирован.
 ms_lock_artifact_sha() {
     local id="$1" url_part="${2:-}"
     /usr/bin/python3 "$MS_UPDATE_LOCK" get-sha \
         --lock "$MS_LOCK_FILE" --id "$id" --url-contains "$url_part" 2>/dev/null || true
 }
 
-# Download a URL to a cache path. When `expected` is non-empty the archive is
-# verified before it is moved into place; a mismatching cached file is refetched
-# once, a mismatching fresh download is a hard error.
+# Скачивает URL в путь кэша. Если `expected` непуст — архив проверяется до
+# перемещения на место; несовпавший кэшированный файл перекачивается один раз,
+# несовпавшая свежая загрузка — жёсткая ошибка.
 ms_download() {
     local url="$1" dest="$2" expected="${3:-}"
     local part
@@ -121,7 +122,7 @@ ms_download() {
     /bin/mv "$part" "$dest"
 }
 
-# Extract an archive into an empty directory.
+# Распаковывает архив в пустой каталог.
 ms_extract() {
     local archive="$1" dest="$2"
     /bin/rm -rf "$dest"
@@ -143,8 +144,8 @@ ms_extract() {
     esac
 }
 
-# Archives from upstream usually contain one top-level directory. Return that
-# directory, or the extraction root when the payload is flat.
+# Архивы от апстрима обычно содержат один каталог верхнего уровня. Возвращает
+# его либо корень распаковки, если содержимое лежит без обёртки.
 ms_payload_root() {
     local dir="$1" entries count
     entries="$(/usr/bin/find "$dir" -mindepth 1 -maxdepth 1 -print)"
@@ -159,7 +160,7 @@ ms_payload_root() {
     fi
 }
 
-# Replace `dest` with the extracted payload.
+# Заменяет `dest` распакованным содержимым.
 ms_install_payload() {
     local src="$1" dest="$2"
     /bin/mkdir -p "$(dirname "$dest")"
@@ -167,8 +168,8 @@ ms_install_payload() {
     /bin/mv "$src" "$dest"
 }
 
-# Ensure the binary is arm64-only. Fat binaries with an x86_64 slice are
-# rejected: the product is arm64-only by requirement.
+# Гарантирует, что бинарник только arm64. Толстые бинарники со срезом x86_64
+# отклоняются: продукт по требованию только arm64.
 ms_assert_arm64() {
     local path="$1" label="${2:-$1}" archs
     [[ -f "$path" ]] || ms_die "missing executable: $path"
@@ -180,8 +181,8 @@ ms_assert_arm64() {
     fi
 }
 
-# Reject binaries that link against Homebrew/MacPorts locations or carry such
-# absolute rpaths. They would break on a clean Mac.
+# Отклоняет бинарники, ссылающиеся на расположения Homebrew/MacPorts или
+# несущие такие абсолютные rpath: они сломались бы на чистом Mac.
 ms_assert_portable() {
     local path="$1" label="${2:-$1}" deps rpaths bad
     local pattern='(/opt/homebrew|/usr/local/(opt|Cellar)|/opt/local)'
@@ -202,10 +203,10 @@ ms_assert_portable() {
     fi
 }
 
-# Apple Silicon refuses to execute unsigned Mach-O code: the kernel kills it
-# with SIGKILL. Upstream tarballs are not always signed, so ad-hoc sign every
-# unsigned Mach-O file in a staged component. Release packaging re-signs with
-# the Developer ID identity.
+# Apple Silicon отказываются исполнять неподписанный Mach-O код: ядро убивает
+# его по SIGKILL. Тарболлы апстрима подписаны не всегда, поэтому каждый
+# неподписанный Mach-O файл в стейдженном компоненте подписывается ad-hoc.
+# Релизная упаковка переподписывает идентичностью Developer ID.
 ms_adhoc_sign_tree() {
     local dir="$1" file count=0
 
@@ -228,7 +229,7 @@ ms_adhoc_sign_tree() {
     return 0
 }
 
-# Stop a background smoke-test process: SIGTERM, grace period, SIGKILL.
+# Останавливает фоновый smoke-процесс: SIGTERM, пауза, SIGKILL.
 ms_stop_process() {
     local pid="$1" i
     /usr/bin/pkill -TERM -P "$pid" 2>/dev/null || true
@@ -244,9 +245,9 @@ ms_stop_process() {
     return 0
 }
 
-# Start a command in a minimal environment and wait until an HTTP endpoint
-# answers with one of the expected status codes. Used for servers that do not
-# expose a version flag (Bazarr, Seerr, the solver).
+# Запускает команду в минимальном окружении и ждёт, пока HTTP-эндпоинт
+# ответит одним из ожидаемых кодов. Для серверов без флага версии
+# (Bazarr, Seerr, решатель).
 ms_smoke_http() {
     local port="$1" path="$2" limit="$3" expected="$4"
     shift 4
@@ -293,9 +294,9 @@ ms_smoke_http() {
     return 0
 }
 
-# Run a command with a minimal environment, a writable HOME/TMPDIR and a hard
-# timeout. stdout/stderr are forwarded; returns the command status (or 143 on
-# timeout).
+# Выполняет команду в минимальном окружении с записываемыми HOME/TMPDIR и
+# жёстким тайм-аутом. stdout/stderr пересылаются; возвращает статус команды
+# (или 143 при тайм-ауте).
 ms_run_clean() {
     local limit="$1"
     shift
@@ -329,8 +330,8 @@ ms_run_clean() {
     return "$rc"
 }
 
-# Smoke-test an arbitrary command in a clean environment and assert that the
-# output contains `expected`.
+# Smoke-тест произвольной команды в чистом окружении с проверкой, что вывод
+# содержит `expected`.
 ms_smoke_command() {
     local limit="$1" expected="$2"
     shift 2
@@ -348,14 +349,14 @@ ms_smoke_command() {
     ms_step "$(/usr/bin/printf '%s' "$out" | /usr/bin/head -n 1)"
 }
 
-# Smoke-test `<exe> --version`.
+# Smoke-тест `<exe> --version`.
 ms_smoke_version() {
     local exe="$1" expected="$2" limit="${3:-120}"
     [[ "${MS_SKIP_SMOKE:-0}" == "1" ]] && return 0
     ms_smoke_command "$limit" "$expected" "$exe" --version
 }
 
-# Record a component's pinned version and artifact in components.lock.json.
+# Фиксирует закреплённую версию и артефакт компонента в components.lock.json.
 ms_lock_component() {
     local id="$1" version="$2" directory="$3" url="$4" sha256="$5" kind="${6:-archive}"
     /usr/bin/python3 "$MS_UPDATE_LOCK" set \
@@ -366,7 +367,7 @@ ms_lock_component() {
         --artifact "$kind|$url|$sha256"
 }
 
-# Add an artifact to an existing component without touching its version.
+# Добавляет артефакт к существующему компоненту, не меняя его версию.
 ms_lock_add_artifact() {
     local id="$1" url="$2" sha256="$3" kind="${4:-archive}"
     /usr/bin/python3 "$MS_UPDATE_LOCK" add-artifact \

@@ -1,6 +1,6 @@
 import Foundation
 
-/// Verifies component readiness using the contract declared in the catalog.
+/// Проверяет готовность компонента по контракту, объявленному в каталоге.
 struct HealthChecker: Sendable {
     func check(
         manifest: ComponentManifest,

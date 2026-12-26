@@ -210,7 +210,7 @@ final class ProvisioningConfigurationTests: XCTestCase {
             )
         }
 
-        // Exposed, but the component still has no login: keep it local.
+        // Экспортирован, но у компонента ещё нет входа в систему: оставляем локально.
         XCTAssertEqual(preparation(settings).servarrBindAddress(for: id), "127.0.0.1")
 
         let data = layout.dataDirectory(id)
@@ -220,8 +220,8 @@ final class ProvisioningConfigurationTests: XCTestCase {
         )
         XCTAssertEqual(preparation(settings).servarrBindAddress(for: id), "127.0.0.1")
 
-        // Provisioning creates the account through the API; Servarr then
-        // persists it in config.xml, which unlocks the LAN bind.
+        // Provisioning создаёт учётную запись через API; затем Servarr
+        // сохраняет её в config.xml, что разблокирует привязку к LAN.
         let fileURL = ServarrConfigFile.url(in: data)
         let document = try XMLDocument(contentsOf: fileURL)
         let rootElement = try XCTUnwrap(document.rootElement())
@@ -232,7 +232,7 @@ final class ProvisioningConfigurationTests: XCTestCase {
         try document.xmlData(options: [.nodePrettyPrint]).write(to: fileURL)
         XCTAssertEqual(preparation(settings).servarrBindAddress(for: id), "*")
 
-        // Turning LAN access off binds loopback again.
+        // Выключение доступа по LAN снова привязывает loopback.
         settings.network.allowLANAccess = false
         XCTAssertEqual(preparation(settings).servarrBindAddress(for: id), "127.0.0.1")
     }

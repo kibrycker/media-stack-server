@@ -1,6 +1,7 @@
 import Foundation
 
-/// Observable lifecycle state of a supervised component.
+/// Наблюдаемое состояние жизненного цикла компонента под управлением
+/// супервизора.
 enum ComponentState: String, Codable, Sendable, CaseIterable {
     case disabled
     case stopped
@@ -14,7 +15,7 @@ enum ComponentState: String, Codable, Sendable, CaseIterable {
     var isTransitional: Bool { self == .starting || self == .stopping }
 }
 
-/// Snapshot of a component as shown in the UI and used by integrations.
+/// Снимок компонента, как он показывается в UI и используется интеграциями.
 struct ComponentStatus: Sendable, Equatable {
     var id: ComponentID
     var state: ComponentState

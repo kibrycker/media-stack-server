@@ -1,17 +1,17 @@
 #!/usr/bin/env bash
 #
-# Verify the assembled .app against Resources/components.lock.json.
+# Проверка собранного .app против Resources/components.lock.json.
 #
-# Checks:
-#   * Info.plist, main executable, NOTICE and the supervisor shim;
-#   * every component directory and executable from the manifest;
-#   * shared runtimes (CPython for Bazarr/solver, Node.js for Seerr);
+# Проверки:
+#   * Info.plist, главный исполняемый файл, NOTICE и шим супервизора;
+#   * каждый каталог компонента и исполняемый файл из манифеста;
+#   * общие рантаймы (CPython для Bazarr/солвера, Node.js для Seerr);
 #   * ffmpeg/ffprobe;
-#   * every Mach-O file is arm64-only and does not link against Homebrew;
-#   * every Mach-O file is signed (unless --unsigned) and the app passes
+#   * каждый Mach-O файл только под arm64 и не линкуется на Homebrew;
+#   * каждый Mach-O файл подписан (если не --unsigned) и приложение проходит
 #     `codesign --verify --deep --strict`.
 #
-# Usage:
+# Использование:
 #   Scripts/verify-bundle.sh <path/to/MediaStackServer.app> [--unsigned]
 
 set -euo pipefail
@@ -59,15 +59,15 @@ if [[ -x "$main" ]]; then
     [[ "$archs" == "arm64" ]] || fail "main executable must be arm64-only, got '$archs'"
 fi
 
-# Components from the manifest.
+# Компоненты из манифеста.
 while IFS=$'\t' read -r id directory executable; do
     [[ -z "$id" ]] && continue
     component="$resources/Components/$directory"
     exe="$component/$executable"
     [[ -d "$component" ]] || fail "$id: missing directory Components/$directory"
-    # The bundle is read-only at runtime. Runtime caches (for example the
-    # solver's GeoIP database) must live under Application Support or Caches;
-    # writing them here invalidates the code signature after the first launch.
+    # Бандл на рантайме read-only. Кэши рантайма (например, база GeoIP
+    # солвера) должны лежать в Application Support или Caches; запись сюда
+    # инвалидует кодовую подпись после первого запуска.
     if [[ "$id" == "solver" && -d "$component/state" ]]; then
         fail "$id: runtime state directory is shipped inside the bundle"
     fi
@@ -98,7 +98,7 @@ for component in data["components"]:
 PY
 )
 
-# Shared runtimes used by the launchers inside the components.
+# Общие рантаймы, используемые лаунчерами внутри компонентов.
 for runtime in node-22.23.5 python-3.12.16 python-3.14.10; do
     base="$resources/Runtimes/$runtime"
     [[ -d "$base" ]] || fail "missing runtime $runtime"
@@ -115,7 +115,7 @@ for binary in \
     fi
 done
 
-# Shared tools. Jellyfin receives {ffmpeg}; Bazarr looks for Tools/ffmpeg/*/bin.
+# Общие инструменты. Jellyfin получает {ffmpeg}; Bazarr ищет в Tools/ffmpeg/*/bin.
 ffmpeg_count=0
 ffprobe_count=0
 if [[ -d "$resources/Tools/ffmpeg" ]]; then
@@ -129,7 +129,7 @@ fi
 [[ "$ffmpeg_count" -gt 0 ]] || fail "missing bundled ffmpeg"
 [[ "$ffprobe_count" -gt 0 ]] || fail "missing bundled ffprobe"
 
-# Architecture, portability and signature audit for every executable payload.
+# Аудит архитектуры, переносимости и подписи для каждого исполняемого контента.
 macho_count=0
 while IFS= read -r file; do
     if ! /usr/bin/file -b "$file" 2>/dev/null | /usr/bin/grep -q 'Mach-O'; then
@@ -138,10 +138,10 @@ while IFS= read -r file; do
     macho_count=$((macho_count + 1))
 
     archs="$(/usr/bin/lipo -archs "$file" 2>/dev/null || true)"
-    # The app and component entry points are arm64-only (checked above).
-    # Third-party libraries may be universal as long as they contain an arm64
-    # slice; the product still cannot run on Intel because the main executable
-    # and every apphost are arm64-only.
+    # Точки входа приложения и компонентов только под arm64 (проверено выше).
+    # Сторонние библиотеки могут быть universal, если содержат arm64-слайс;
+    # продукт всё равно не запустится на Intel, так как главный исполняемый
+    # файл и все аппхосты только под arm64.
     case " $archs " in
         *" arm64 "*) ;;
         *) fail "$file: no arm64 slice ('$archs')" ;;

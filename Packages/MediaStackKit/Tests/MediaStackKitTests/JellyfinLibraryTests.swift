@@ -2,8 +2,8 @@ import Foundation
 import XCTest
 @testable import MediaStackKit
 
-/// Counts creations of virtual folders: the repair must not add a library for
-/// a folder an existing one already indexes.
+/// Считает создания виртуальных папок: ремонт не должен добавлять библиотеку
+/// для папки, которую уже индексирует существующая.
 private final class FolderCreations: @unchecked Sendable {
     private let lock = NSLock()
     private var count = 0
@@ -21,9 +21,9 @@ private final class FolderCreations: @unchecked Sendable {
     }
 }
 
-/// Records folders attached to an existing library: after the media directory
-/// changes, the repair must extend the library that keeps the old path instead
-/// of creating a second library with the same name.
+/// Записывает папки, присоединённые к существующей библиотеке: после смены
+/// каталога с медиа ремонт должен расширить библиотеку, сохраняющую старый путь,
+/// вместо создания второй библиотеки с тем же именем.
 private final class PathAdds: @unchecked Sendable {
     private let lock = NSLock()
     private var records: [(name: String, path: String)] = []
@@ -57,7 +57,7 @@ final class JellyfinLibraryTests: XCTestCase {
         try? FileManager.default.removeItem(at: root)
     }
 
-    // MARK: - Coverage
+    // MARK: - Покрытие
 
     func testLibraryCoversEqualAndNestedPaths() {
         XCTAssertTrue(JellyfinLibraryCoverage.covers(
@@ -97,12 +97,12 @@ final class JellyfinLibraryTests: XCTestCase {
         ))
     }
 
-    // MARK: - Connection check
+    // MARK: - Проверка подключения
 
     func testCheckAcceptsLibrariesNamedByTheUser() async throws {
         let media = mediaPath
-        // The app expects <media>/Movies and <media>/TV, but the user named
-        // the libraries differently — the paths are what matters.
+        // Приложение ждёт <media>/Movies и <media>/TV, но пользователь назвал
+        // библиотеки иначе — важны пути.
         let state = await checkState(libraries: [
             ["Name": "Фильмы", "Locations": ["\(media)/Movies"]],
             ["Name": "Сериалы", "Locations": ["\(media)/TV"]],
@@ -177,7 +177,7 @@ final class JellyfinLibraryTests: XCTestCase {
         )
     }
 
-    // MARK: - Repair
+    // MARK: - Ремонт
 
     func testRepairCreatesNothingForFoldersAlreadyIndexed() async throws {        let media = mediaPath
         let creations = FolderCreations()
@@ -213,9 +213,9 @@ final class JellyfinLibraryTests: XCTestCase {
         )
     }
 
-    /// The media directory changed: the library named `Movies` still points at
-    /// the old folder. The new folder must be added to that library — not
-    /// skipped because the name exists, and not served by a second `Movies`.
+    /// Каталог с медиа изменился: библиотека с именем `Movies` всё ещё указывает
+    /// на старую папку. Новая папка должна быть добавлена в эту библиотеку — не
+    /// пропущена из-за совпадения имени и не обслужена второй `Movies`.
     func testRepairAddsTheFolderToTheLibraryWithTheSameName() async throws {
         let media = mediaPath
         let creations = FolderCreations()
@@ -243,9 +243,9 @@ final class JellyfinLibraryTests: XCTestCase {
         )
     }
 
-    /// The state of a Mac whose Jellyfin data was copied over while the
-    /// Keychain stayed behind: the stored admin password is rejected, and a
-    /// bare `HTTP 401` would tell the user nothing about what to do.
+    /// Состояние Mac, чьи данные Jellyfin были скопированы, а Keychain остался
+    /// позади: сохранённый пароль администратора отклоняется, а голый
+    /// `HTTP 401` ничего не объяснил бы пользователю о том, что делать.
     func testApiKeyStepExplainsThatTheStoredPasswordDoesNotMatch() async throws {
         let outcome = await repairAPIKey()
         guard case let .failed(step, message) = outcome else {
@@ -262,7 +262,7 @@ final class JellyfinLibraryTests: XCTestCase {
         )
     }
 
-    // MARK: - Helpers
+    // MARK: - Вспомогательные методы
 
     private var mediaPath: String {
         root.appendingPathComponent("Media").path
@@ -279,7 +279,7 @@ final class JellyfinLibraryTests: XCTestCase {
         ])
     }
 
-    /// Runs the `jellyfin.libraries` check against a stub Jellyfin.
+    /// Запускает проверку `jellyfin.libraries` против заглушечного Jellyfin.
     private func checkState(
         libraries: [[String: Any]],
         secrets: InMemorySecretStore? = nil
@@ -310,8 +310,8 @@ final class JellyfinLibraryTests: XCTestCase {
         }
     }
 
-    /// Runs the real provisioning step against a stub Jellyfin and reports
-    /// how many libraries it tried to create.
+    /// Запускает настоящий шаг provisioning против заглушечного Jellyfin и
+    /// сообщает, сколько библиотек он попытался создать.
     private func repair(
         existing: [[String: Any]],
         creations: FolderCreations,
@@ -345,8 +345,8 @@ final class JellyfinLibraryTests: XCTestCase {
                 fileURL: layout.stateDirectory
                     .appendingPathComponent("provisioning.json")
             )
-            // The wizard and the API key are already done on any live install;
-            // only the libraries step is under test here.
+            // Мастер и API-ключ уже выполнены на любой живой установке;
+            // здесь проверяется только шаг библиотек.
             try store.save(ProvisioningLedger(components: [
                 "jellyfin": ProvisioningProgress(
                     completedSteps: ["jellyfin.wizard", "jellyfin.api-key"]
@@ -369,8 +369,8 @@ final class JellyfinLibraryTests: XCTestCase {
         }
     }
 
-    /// Runs the `jellyfin.api-key` step against a Jellyfin that refuses the
-    /// stored admin password.
+    /// Запускает шаг `jellyfin.api-key` против Jellyfin, который отклоняет
+    /// сохранённый пароль администратора.
     private func repairAPIKey() async -> ProvisioningOutcome {
         do {
             let server = try StubHTTPServer { method, path, _ in
@@ -383,8 +383,8 @@ final class JellyfinLibraryTests: XCTestCase {
             }
             defer { server.stop() }
             let port = try server.start()
-            // No API key, so the step has to authenticate — and the password
-            // is the one the server no longer knows.
+            // Нет API-ключа, поэтому шаг должен аутентифицироваться — а пароль
+            // тот, который сервер больше не знает.
             let secrets = InMemorySecretStore(values: [
                 ProvisioningSecretKey.jellyfinAdminPassword: "stale-password",
             ])

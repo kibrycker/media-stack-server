@@ -1,10 +1,10 @@
 import CryptoKit
 import Foundation
 
-/// Bazarr keeps its settings in `config/config.yaml` under the data directory.
-/// Connections to Sonarr/Radarr are written *before* the first start so Bazarr
-/// reads them during boot; only the language profile lives in Bazarr's database
-/// and is created through the API.
+/// Bazarr хранит свои настройки в `config/config.yaml` внутри каталога данных.
+/// Подключения к Sonarr/Radarr записываются *до* первого запуска, чтобы Bazarr
+/// прочитал их при загрузке; только языковой профиль живёт в базе данных Bazarr
+/// и создаётся через API.
 struct BazarrConfigFile: Sendable {
     let fileURL: URL
 
@@ -24,15 +24,16 @@ struct BazarrConfigFile: Sendable {
         var passwordHash: String
     }
 
-    /// Bazarr stores the password as a lowercase MD5 hex digest.
+    /// Bazarr хранит пароль в виде шестнадцатеричного дайджеста MD5 в нижнем регистре.
     static func passwordHash(_ password: String) -> String {
         Insecure.MD5.hash(data: Data(password.utf8))
             .map { String(format: "%02x", $0) }
             .joined()
     }
 
-    /// Merges the app-managed keys into the existing YAML file. Every other key
-    /// (providers, notifications, backup policy) is preserved verbatim.
+    /// Вносит управляемые приложением ключи в существующий YAML-файл. Все
+    /// остальные ключи (провайдеры, уведомления, политика резервных копий)
+    /// сохраняются дословно.
     @discardableResult
     func ensure(
         apiKey: String,
@@ -172,9 +173,10 @@ struct BazarrClient: Sendable {
         self.configURL = BazarrConfigFile.url(dataDirectory: dataDirectory)
     }
 
-    /// Reads the API key from Bazarr's own configuration file. The app writes
-    /// the key before the first start, but reading it back lets a repaired or
-    /// externally configured instance keep working.
+    /// Считывает API-ключ из собственного конфигурационного файла Bazarr.
+    /// Приложение записывает ключ перед первым запуском, но повторное чтение
+    /// позволяет восстановленной или настроенной извне инстанции продолжать
+    /// работу.
     func apiKey() throws -> String? {
         guard let text = try? String(contentsOf: configURL, encoding: .utf8) else {
             return nil
@@ -209,8 +211,8 @@ struct BazarrClient: Sendable {
         try await get("/api/system/health", apiKey: apiKey)["data"]?.arrayValue ?? []
     }
 
-    /// Returns the versions Bazarr itself reports for the connected *arr
-    /// instances. A `nil` value means Bazarr has not contacted the instance yet.
+    /// Возвращает версии подключённых инстансов *arr, о которых сообщает сам
+    /// Bazarr. Значение `nil` означает, что Bazarr ещё не связывался с инстансом.
     func arrVersions(apiKey: String) async throws -> (sonarr: String?, radarr: String?) {
         let data = try await get("/api/system/status", apiKey: apiKey)["data"]
         return (
@@ -219,8 +221,8 @@ struct BazarrClient: Sendable {
         )
     }
 
-    /// Applies only the fields the app manages. Used when repairing an instance
-    /// that was reconfigured behind the app's back.
+    /// Применяет только те поля, которые управляет приложение. Используется
+    /// при восстановлении инстанции, перенастроенной в обход приложения.
     func configureArrConnections(
         apiKey: String,
         sonarr: (port: Int, apiKey: String),
@@ -249,8 +251,9 @@ struct BazarrClient: Sendable {
         )
     }
 
-    /// Creates the default language profile used for new series and movies.
-    /// Repeated calls replace the same profile id instead of adding another one.
+    /// Создаёт профиль языка по умолчанию, используемый для новых сериалов и
+    /// фильмов. Повторные вызовы заменяют тот же id профиля вместо добавления
+    /// ещё одного.
     func ensureLanguageProfile(apiKey: String, languages: [String]) async throws {
         let profile: JSONValue = .array([
             .object([

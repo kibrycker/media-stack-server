@@ -1,7 +1,8 @@
 import Foundation
 
-/// One parsed log line. Components use different formats; the parser keeps the
-/// original text and only normalises the level and component name.
+/// Одна разобранная строка журнала. Компоненты используют разные форматы;
+/// парсер сохраняет исходный текст и нормализует только уровень и имя
+/// компонента.
 struct LogEntry: Sendable, Equatable, Identifiable {
     var lineNumber: Int
     var component: ComponentID
@@ -43,10 +44,11 @@ struct LogFilter: Sendable, Equatable {
     }
 }
 
-/// Reads and parses component logs without loading a whole large file into memory.
+/// Читает и разбирает журналы компонентов, не загружая весь большой файл
+/// в память.
 enum LogReader {
-    /// Returns up to `maxLines` entries from the end of the file. This is what
-    /// the UI uses when the user opens a crashed component.
+    /// Возвращает до `maxLines` записей с конца файла. Это использует UI,
+    /// когда пользователь открывает упавший компонент.
     static func read(
         url: URL,
         component: ComponentID,
@@ -64,8 +66,8 @@ enum LogReader {
         return Array(all.filter(filter.matches).suffix(filter.maxEntries))
     }
 
-    /// Reads all lines (up to a bounded byte budget) and filters them. Kept for
-    /// search over smaller files and for tests.
+    /// Читает все строки (в пределах лимита байт) и фильтрует их. Оставлено
+    /// для поиска по небольшим файлам и для тестов.
     static func readAll(
         url: URL,
         component: ComponentID,
@@ -94,15 +96,16 @@ enum LogReader {
         )
     }
 
-    // MARK: - Tail
+    // MARK: - Чтение хвоста файла
 
     struct Tail: Sendable, Equatable {
         var lines: [String]
         var firstLineNumber: Int
     }
 
-    /// Efficient tail: seek near EOF and read backwards in 64 KB blocks until
-    /// enough newlines or the byte budget is reached.
+    /// Быстрое чтение хвоста: переход к концу файла и чтение назад блоками
+    /// по 64 КБ, пока не наберётся нужное число переносов строк или не
+    /// исчерпается лимит байт.
     static func tail(
         url: URL,
         maxLines: Int,
@@ -129,8 +132,8 @@ enum LogReader {
         }
 
         var text = String(decoding: collected, as: UTF8.self)
-        // The first line may be cut at a block boundary; drop it when we are
-        // not at the beginning of the file.
+        // Первая строка может быть обрезана на границе блока; отбрасываем
+        // её, если мы не в начале файла.
         if position > 0, let firstNewline = text.firstIndex(of: "\n") {
             text = String(text[text.index(after: firstNewline)...])
         }
@@ -139,13 +142,13 @@ enum LogReader {
         let omitted = max(0, lines.count - maxLines)
         if omitted > 0 { lines.removeFirst(omitted) }
 
-        // Approximate the absolute line number; only stability matters for IDs.
+        // Приблизительный абсолютный номер строки; для ID важна стабильность.
         let totalNewlines = newlineCount
         let firstLine = max(1, totalNewlines - lines.count + 1)
         return Tail(lines: lines, firstLineNumber: firstLine)
     }
 
-    // MARK: - Parsing
+    // MARK: - Разбор
 
     private static let timestampPatterns: [(String, String)] = [
         ("yyyy-MM-dd HH:mm:ss.SSS", #"\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3}"#),
@@ -166,7 +169,8 @@ enum LogReader {
             if format.hasPrefix("yyyy") {
                 if let date = formatter.date(from: value) { return date }
             } else {
-                // Time-only formats: attach today's date so sorting still works.
+                // Форматы только времени: дописываем сегодняшнюю дату,
+                // чтобы сортировка продолжала работать.
                 if let time = formatter.date(from: value) {
                     let calendar = Calendar.current
                     let now = Date()
@@ -200,8 +204,9 @@ enum LogReader {
     }
 }
 
-/// Follows a log file and yields only complete new lines. The reader starts at
-/// the current end by default, which is what the "follow" toggle expects.
+/// Следит за журналом и отдаёт только полные новые строки. По умолчанию
+/// чтение начинается с текущего конца — так и ожидает переключатель
+/// «следить».
 actor LogFollower {
     private var task: Task<Void, Never>?
     private var continuation: AsyncStream<LogEntry>.Continuation?
@@ -238,7 +243,7 @@ actor LogFollower {
                     defer { try? handle.close() }
                     let size = try handle.seekToEnd()
                     if size < offset {
-                        // Rotation happened; start over from the new file.
+                        // Произошла ротация; начинаем заново с нового файла.
                         offset = 0
                     }
                     if size > offset {
@@ -259,7 +264,7 @@ actor LogFollower {
                         }
                     }
                 } catch {
-                    // The file may not exist yet; retry until cancelled.
+                    // Файла ещё может не быть; повторяем попытки до отмены.
                 }
                 try? await Task.sleep(for: pollInterval)
             }

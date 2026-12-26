@@ -2,8 +2,8 @@ import Darwin
 import Dispatch
 import Foundation
 
-/// A spawned component process. Tracks its PID and process group, reaps it, and
-/// supports graceful termination of the whole group.
+/// Запущенный процесс компонента. Отслеживает его PID и группу процессов,
+/// подбирает зомби и поддерживает корректное завершение всей группы.
 final class SupervisedProcess: @unchecked Sendable {
     let componentID: ComponentID
     let pid: pid_t
@@ -15,8 +15,8 @@ final class SupervisedProcess: @unchecked Sendable {
     private var waiters: [CheckedContinuation<Int32, Never>] = []
     private var exitObservers: [(Int32) -> Void] = []
     private var source: DispatchSourceProcess?
-    /// Write end of the shim watchdog pipe. Holding it open means "the app is
-    /// alive"; closing it makes the shim sweep the process group.
+    /// Конец shim-пайпа watchdog'а на запись. Пока он открыт, «приложение
+    /// живо»; закрытие заставляет shim убрать группу процессов.
     private var watchdogWriteFD: Int32?
 
     init(
@@ -57,8 +57,8 @@ final class SupervisedProcess: @unchecked Sendable {
         lock.withLock { exitCode }
     }
 
-    /// Waits until the process exits. Returns the decoded exit code (128+signal for
-    /// signal termination).
+    /// Ждёт завершения процесса. Возвращает декодированный код выхода
+    /// (128+номер сигнала для завершения по сигналу).
     func waitForExit() async -> Int32 {
         await withCheckedContinuation { continuation in
             lock.lock()
@@ -72,11 +72,11 @@ final class SupervisedProcess: @unchecked Sendable {
         }
     }
 
-    /// Returns true when the process exited before the timeout.
+    /// Возвращает true, если процесс завершился до истечения таймаута.
     ///
-    /// The timer lives on a dispatch queue instead of a task group: a task that
-    /// awaits a continuation is not cancellable, so racing with `withTaskGroup`
-    /// would block the group until the process actually exits.
+    /// Таймер живёт на dispatch-очереди, а не в группе задач: задача,
+    /// ожидающая continuation, не отменяема, поэтому гонка с `withTaskGroup`
+    /// заблокировала бы группу до реального выхода процесса.
     func waitForExit(timeout: Duration) async -> Bool {
         if !isRunning { return true }
 
@@ -101,7 +101,7 @@ final class SupervisedProcess: @unchecked Sendable {
         }
     }
 
-    /// Sends SIGTERM to the group, waits, then sends SIGKILL to whatever is left.
+    /// Отправляет SIGTERM группе, ждёт, затем отправляет SIGKILL оставшемуся.
     func terminate(grace: Duration) async {
         guard isRunning else { return }
 
@@ -160,8 +160,8 @@ final class SupervisedProcess: @unchecked Sendable {
         }
     }
 
-    /// Registers a callback for process exit. Returns false when the process has
-    /// already exited, in which case the callback is never invoked.
+    /// Регистрирует колбэк на выход процесса. Возвращает false, если процесс
+    /// уже завершился, — в этом случае колбэк никогда не вызовется.
     private func registerExitWaiter(_ observer: @escaping (Int32) -> Void) -> Bool {
         lock.lock()
         if exitCode != nil {
@@ -181,8 +181,8 @@ final class SupervisedProcess: @unchecked Sendable {
         return 128 + signal
     }
 
-    /// Closes the watchdog write end exactly once. When the process is still
-    /// running, this signals the shim that its owner is gone.
+    /// Закрывает конец watchdog'а на запись ровно один раз. Если процесс ещё
+    /// работает, это сообщает shim'у, что его владелец исчез.
     private func closeWatchdog() {
         lock.lock()
         let fd = watchdogWriteFD
@@ -194,7 +194,8 @@ final class SupervisedProcess: @unchecked Sendable {
     }
 }
 
-/// Resumes a continuation at most once, whichever of exit or timeout wins.
+/// Возобновляет continuation максимум один раз — независимо от того, что
+/// произойдёт раньше: выход процесса или таймаут.
 private final class ResumeOnce: @unchecked Sendable {
     private let lock = NSLock()
     private var continuation: CheckedContinuation<Bool, Never>?

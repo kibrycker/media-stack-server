@@ -1,10 +1,10 @@
 import SwiftUI
 import WebKit
 
-/// Interactive fallback for indexers whose challenge the headless engine cannot
-/// solve. The page is loaded in a WKWebView with a non-persistent data store;
-/// cookies stay in memory and are forwarded to the loopback solver only when the
-/// user confirms.
+/// Интерактивный запасной вариант для индексаторов, чью проверку headless-движок
+/// не может пройти. Страница загружается в WKWebView с непостоянным хранилищем
+/// данных; cookies остаются в памяти и передаются решателю на loopback только когда
+/// пользователь подтверждает.
 struct ManualChallengeView: View {
     @Bindable var model: AppModel
 
@@ -179,8 +179,8 @@ struct ManualChallengeView: View {
     }
 }
 
-/// WKWebView wrapper. The challenge page runs until the user says it is solved;
-/// navigation callbacks only refresh the cookie count.
+/// Обёртка над WKWebView. Страница проверки работает, пока пользователь не
+/// отметит, что она пройдена; колбэки навигации только обновляют счётчик cookies.
 private struct SolverWebView: NSViewRepresentable {
     let url: URL?
     let loadToken: Int

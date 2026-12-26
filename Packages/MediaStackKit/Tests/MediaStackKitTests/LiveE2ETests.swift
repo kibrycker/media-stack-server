@@ -2,9 +2,9 @@ import Foundation
 import XCTest
 @testable import MediaStackKit
 
-/// End-to-end check against the vendored stack. Skipped unless explicitly
-/// enabled, because it starts eight real servers and needs network access to
-/// TMDB:
+/// Сквозная проверка против поставляемого стека. Пропускается, если не включена
+/// явно, потому что запускает восемь реальных серверов и требует доступа в сеть
+/// к TMDB:
 ///
 ///     MEDIASTACK_E2E=1 swift test --filter LiveE2ETests
 private enum E2EError: Error, CustomStringConvertible {
@@ -127,7 +127,7 @@ final class LiveE2ETests: XCTestCase {
                 )
             }
 
-            // 5.7: Seerr search -> request -> Radarr movie.
+            // 5.7: поиск в Seerr -> запрос -> фильм в Radarr.
             let seerrKey = try XCTUnwrap(
                 try secrets.secret(for: ProvisioningSecretKey.seerrAPIKey)
             )
@@ -168,7 +168,7 @@ final class LiveE2ETests: XCTestCase {
                 return movies.contains { $0["tmdbId"]?.intValue == seerrMovieID }
             }
 
-            // 5.9: remove Prowlarr applications, detect the broken links and repair.
+            // 5.9: удалить приложения Prowlarr, обнаружить сломанные связи и починить.
             let prowlarrKey = try XCTUnwrap(
                 try secrets.secret(for: ProvisioningSecretKey.prowlarrAPIKey)
             )
@@ -224,7 +224,7 @@ final class LiveE2ETests: XCTestCase {
         }
     }
 
-    // MARK: - Helpers
+    // MARK: - Вспомогательные методы
 
     private static func repositoryRoot() throws -> URL {
         var url = URL(fileURLWithPath: #filePath).deletingLastPathComponent()

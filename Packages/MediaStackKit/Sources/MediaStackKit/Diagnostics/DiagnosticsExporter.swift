@@ -1,6 +1,7 @@
 import Foundation
 
-/// Builds a redacted diagnostics archive: logs, component metadata and system info.
+/// Формирует архив диагностики с вычищением секретов: журналы,
+/// метаданные компонентов и данные о системе.
 struct DiagnosticsExporter {
     let redactor: SecretRedactor
     var fileManager: FileManager = .default

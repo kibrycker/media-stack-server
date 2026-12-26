@@ -1,6 +1,6 @@
 import Foundation
 
-/// Metadata stored inside every backup archive.
+/// Метаданные, сохраняемые внутри каждого архива резервной копии.
 struct BackupManifest: Codable, Sendable, Equatable {
     var schemaVersion: Int
     var createdAt: Date
@@ -81,11 +81,11 @@ enum BackupError: Error, Equatable, Sendable, LocalizedError {
     }
 }
 
-/// Creates and restores archives of component configuration and data.
+/// Создаёт и восстанавливает архивы конфигурации и данных компонентов.
 ///
-/// Media files are never included: only `config/` and `data/` below the managed
-/// component root are copied. Archives live under `backups/` in application
-/// support and are pruned by count.
+/// Медиафайлы не включаются: копируются только `config/` и `data/` под корнем
+/// управляемого компонента. Архивы хранятся в `backups/` в application support
+/// и усекаются по количеству.
 struct BackupManager: @unchecked Sendable {
     let layout: DataLayout
     var fileManager: FileManager = .default
@@ -231,7 +231,7 @@ struct BackupManager: @unchecked Sendable {
             .sorted { $0.createdAt > $1.createdAt }
     }
 
-    /// Removes old archives while always keeping the newest one.
+    /// Удаляет старые архивы, всегда сохраняя самый новый.
     @discardableResult
     func prune(maxCount: Int) throws -> [URL] {
         guard maxCount >= 1 else { return [] }

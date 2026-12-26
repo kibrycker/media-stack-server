@@ -1,7 +1,7 @@
 import CryptoKit
 import Foundation
 
-/// One component release advertised by the signed update manifest.
+/// Релиз компонента, объявленный в подписанном манифесте обновлений.
 struct ComponentUpdate: Codable, Sendable, Equatable, Identifiable {
     var id: String
     var version: String
@@ -51,7 +51,7 @@ struct ComponentUpdate: Codable, Sendable, Equatable, Identifiable {
     }
 }
 
-/// Root document of the signed component update feed.
+/// Корневой документ подписанной ленты обновлений компонентов.
 struct ComponentUpdateManifest: Codable, Sendable, Equatable {
     var schemaVersion: Int
     var generatedAt: Date?
@@ -74,9 +74,9 @@ struct ComponentUpdateManifest: Codable, Sendable, Equatable {
         components = try container.decodeIfPresent([ComponentUpdate].self, forKey: .components) ?? []
     }
 
-    /// Canonical bytes signed by the release key. Sorted keys and no pretty
-    /// printing are mandatory: the same payload must produce identical bytes
-    /// on the signing machine and in the app.
+    /// Канонические байты, подписанные ключом релиза. Отсортированные ключи и
+    /// отсутствие форматирования обязательны: одни и те же данные должны дать
+    /// одинаковые байты и на машине подписи, и в приложении.
     func canonicalData() throws -> Data {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
@@ -85,10 +85,10 @@ struct ComponentUpdateManifest: Codable, Sendable, Equatable {
     }
 }
 
-/// Signed envelope downloaded by the app.
+/// Подписанный envelope, загружаемый приложением.
 struct SignedUpdateManifest: Codable, Sendable, Equatable {
     var manifest: ComponentUpdateManifest
-    /// Base64 Ed25519 signature over `manifest.canonicalData()`.
+    /// Подпись Ed25519 в Base64 от `manifest.canonicalData()`.
     var signature: String
     var keyID: String?
 }
@@ -137,7 +137,7 @@ enum UpdateManifestError: Error, Equatable, Sendable, LocalizedError {
     }
 }
 
-/// Ed25519 verification and SHA-256 helpers used by the update pipeline.
+/// Проверка Ed25519 и вспомогательные функции SHA-256 для конвейера обновлений.
 enum UpdateSignature {
     static func verify(
         manifest: ComponentUpdateManifest,
@@ -201,7 +201,7 @@ enum UpdateSignature {
     }
 }
 
-/// Parses ranges such as `>=4.0.0 <5.0.0` and `>=3.1,<4`.
+/// Разбирает диапазоны вида `>=4.0.0 <5.0.0` и `>=3.1,<4`.
 struct VersionRange: Sendable, Equatable {
     struct Bound: Sendable, Equatable {
         var version: SemanticVersion
@@ -281,7 +281,7 @@ struct BlockedUpdate: Sendable, Equatable, Identifiable {
     var id: String { update.id }
 }
 
-/// Update that can be installed as part of a plan.
+/// Обновление, которое можно установить как часть плана.
 struct PlannedUpdate: Sendable, Equatable, Identifiable {
     var update: ComponentUpdate
     var fromVersion: String
@@ -297,8 +297,8 @@ struct UpdatePlan: Sendable, Equatable {
     var hasUpdates: Bool { !updates.isEmpty }
 }
 
-/// Chooses component updates that are compatible with the app and with each
-/// other. No network access happens here, which keeps the decision testable.
+/// Выбирает обновления компонентов, совместимые с приложением и друг с
+/// другом. Сетевых запросов здесь нет, поэтому решение можно тестировать.
 struct UpdatePlanner: Sendable {
     var appVersion: String
     var channel: UpdateChannel
@@ -329,9 +329,10 @@ struct UpdatePlanner: Sendable {
             candidates.append(update)
         }
 
-        // Assume every candidate will be installed, then check each
-        // requirement against that target map. A component is only accepted
-        // when its own dependency set is satisfied in the same pass.
+        // Считаем, что каждая кандидатура будет установлена, и проверяем
+        // каждое требование по этой целевой карте. Компонент принимается,
+        // только если его собственный набор зависимостей удовлетворён
+        // за тот же проход.
         var targetVersions = installedVersions
         for candidate in candidates {
             targetVersions[candidate.id] = candidate.version
@@ -391,8 +392,9 @@ struct UpdatePlanner: Sendable {
         for candidate in accepted {
             acceptedTargets[candidate.id] = candidate.version
         }
-        // A component may have been accepted because a candidate that is now
-        // blocked provided the required version. Re-check with accepted only.
+        // Компонент мог быть принят, потому что кандидат, который теперь
+        // заблокирован, обеспечивал нужную версию. Повторная проверка
+        // только по принятым.
         accepted = accepted.filter { candidate in
             candidate.requires.allSatisfy { dependency, expression in
                 guard let range = VersionRange(expression),

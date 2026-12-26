@@ -17,23 +17,25 @@ struct SupervisorConfiguration: Sendable {
     var executables: [ComponentID: URL]
     var ports: [ComponentID: Int]
     var environment: [String: String]
-    /// Per-component overrides. Used for values that must never leak into other
-    /// processes, such as the solver's proxy credentials.
+    /// Переопределения окружения для конкретных компонентов. Используются для
+    /// значений, которые не должны утекать в другие процессы, например учётных
+    /// данных прокси солвера.
     var componentEnvironment: [ComponentID: [String: String]]
     var autoStart: [ComponentID: Bool]
     var autoRestart: [ComponentID: Bool]
     var restartPolicy: RestartPolicy
     var stopTimeout: Duration
-    /// How long `start` waits for a port left behind by a process that was
-    /// just stopped before reporting a conflict.
+    /// Сколько `start` ждёт освобождения порта, оставшегося от только что
+    /// остановленного процесса, прежде чем сообщить о конфликте.
     var portReleaseTimeout: Duration
     var healthChecker: HealthChecker
     var logRotator: LogRotator
-    /// Optional watchdog shim. Tests and command probes run without it.
+    /// Необязательный watchdog shim. Тесты и командные пробы работают без него.
     var shimURL: URL?
-    /// Extra tool locations addressable from manifest arguments as `{ffmpeg}`.
+    /// Расположение дополнительных инструментов, доступных из аргументов
+    /// манифеста как `{ffmpeg}`.
     var toolPaths: [String: String]
-    /// Writes or refreshes on-disk configuration before a process is spawned.
+    /// Пишет или обновляет конфигурацию на диске перед запуском процесса.
     var prepare: (@Sendable (ComponentID, Int) throws -> Void)?
 
     init(
@@ -73,10 +75,11 @@ struct SupervisorConfiguration: Sendable {
     }
 }
 
-/// Single owner of every spawned server process.
+/// Единственный владелец всех запущенных серверных процессов.
 ///
-/// Responsibilities: dependency-ordered start/stop, readiness checks, port preflight,
-/// crash detection, bounded auto-restart and guaranteed termination on quit.
+/// Обязанности: запуск и остановка в порядке зависимостей, проверки
+/// готовности, предварительная проверка портов, обнаружение падений,
+/// ограниченный автоперезапуск и гарантированное завершение при выходе.
 actor ProcessSupervisor {
     private let configuration: SupervisorConfiguration
     private var componentEnvironment: [ComponentID: [String: String]]
@@ -105,7 +108,7 @@ actor ProcessSupervisor {
         }
     }
 
-    // MARK: - Observation
+    // MARK: - Наблюдение
 
     func addObserver(
         _ observer: @escaping @Sendable (ComponentStatus) -> Void
@@ -119,8 +122,8 @@ actor ProcessSupervisor {
         observers.removeValue(forKey: token)
     }
 
-    /// Replaces the environment overrides for one component. The next spawn
-    /// picks them up; already running processes keep their environment.
+    /// Заменяет переопределения окружения одного компонента. Их подхватит
+    /// следующий запуск; уже работающие процессы сохраняют своё окружение.
     func updateComponentEnvironment(
         _ environment: [String: String],
         for id: ComponentID
@@ -152,7 +155,7 @@ actor ProcessSupervisor {
         !processes.isEmpty
     }
 
-    // MARK: - Lifecycle
+    // MARK: - Жизненный цикл
 
     func start(
         _ id: ComponentID,
@@ -337,8 +340,9 @@ actor ProcessSupervisor {
     }
 
     func restart(_ id: ComponentID) async throws {
-        // `stop` also stops the transitive dependents of `id`. Remember which
-        // of them were running so a restart does not silently leave them off.
+        // `stop` также останавливает транзитивных зависимых от `id`.
+        // Запоминаем, какие из них работали, чтобы перезапуск не оставил их
+        // выключенными молча.
         let runningDependents = Set(
             configuration.catalog.transitiveDependents(of: id).filter {
                 statuses[$0]?.state == .running
@@ -346,9 +350,9 @@ actor ProcessSupervisor {
         )
         try await stop(id)
         try await start(id)
-        // A dependent that fails to come back must not be swallowed: the
-        // caller reports the restart as failed and names what stayed stopped,
-        // while the remaining dependents are still restored.
+        // Зависимый, который не поднялся снова, не должен потеряться:
+        // вызывающий сообщит о неудачном перезапуске и назовёт, что осталось
+        // остановленным, а остальные зависимые всё равно восстанавливаются.
         var notRestored: [String] = []
         for dependent in configuration.catalog.startOrder
         where runningDependents.contains(dependent) {
@@ -367,9 +371,9 @@ actor ProcessSupervisor {
         }
     }
 
-    /// A component that was just stopped may still hold its socket for a
-    /// moment (Bazarr's child process outlives its launcher), so give the
-    /// port a short grace period before reporting a conflict.
+    /// Компонент, который только что остановили, может ещё мгновение держать
+    /// свой сокет (дочерний процесс Bazarr переживает свой лаунчер), поэтому
+    /// перед сообщением о конфликте даём порту короткую отсрочку.
     private static func waitForPortRelease(
         _ port: Int,
         timeout: Duration = .seconds(8)
@@ -389,7 +393,8 @@ actor ProcessSupervisor {
             do {
                 try await start(id)
             } catch {
-                // The status already carries the reason; continue with independent components.
+                // Причина уже есть в статусе; продолжаем с независимыми
+                // компонентами.
             }
         }
     }
@@ -400,8 +405,9 @@ actor ProcessSupervisor {
         }
     }
 
-    /// Stops everything with an overall deadline. Whatever survives gets SIGKILL.
-    /// Returns the components that required a forced kill so the UI can report them.
+    /// Останавливает всё с общим дедлайном. То, что уцелело, получает SIGKILL.
+    /// Возвращает компоненты, которые пришлось добивать принудительно, чтобы
+    /// UI мог их показать.
     @discardableResult
     func shutdown(totalDeadline: Duration = .seconds(15)) async -> [ComponentID] {
         var forced: [ComponentID] = []
@@ -456,7 +462,7 @@ actor ProcessSupervisor {
         }
     }
 
-    // MARK: - Readiness
+    // MARK: - Готовность
 
     private func waitForReady(
         manifest: ComponentManifest,
@@ -473,13 +479,13 @@ actor ProcessSupervisor {
                 port: port,
                 executableURL: executable
             ) {
-                // Only an HTTP endpoint can be answered by a previous instance
-                // that still holds the port while the new process dies on it
-                // («address already in use»); a command check invokes the
-                // executable fresh. Give the new process a moment, then
-                // require both: it is alive and the endpoint still answers —
-                // a stale instance that exited during the grace cannot reply
-                // again, and the new one must be serving on its own.
+                // Только HTTP-эндпоинт может отвечать за предыдущий экземпляр,
+                // который всё ещё держит порт, пока новый процесс погибает на
+                // нём («address already in use»); командная проверка вызывает
+                // исполняемый файл заново. Даём новому процессу мгновение,
+                // затем требуем оба: он жив и эндпоинт всё ещё отвечает —
+                // устаревший экземпляр, завершившийся за отсрочку, ответить
+                // уже не может, а новый обязан обслуживать запросы сам.
                 guard check.kind == .http else { return true }
                 try? await Task.sleep(for: Self.readinessGrace)
                 if !process.isRunning { return false }
@@ -496,11 +502,11 @@ actor ProcessSupervisor {
         return false
     }
 
-    /// How long a passed HTTP readiness check is confirmed against the new
-    /// process before the start counts as successful.
+    /// Сколько прошедшая HTTP-проверка готовности подтверждается на новом
+    /// процессе, прежде чем запуск засчитается успешным.
     private static let readinessGrace: Duration = .seconds(1)
 
-    // MARK: - Exit handling
+    // MARK: - Обработка выхода
 
     private func monitor(id: ComponentID, process: SupervisedProcess) {
         monitorTasks[id] = Task { [weak self] in
@@ -579,7 +585,7 @@ actor ProcessSupervisor {
         }
     }
 
-    // MARK: - Helpers
+    // MARK: - Вспомогательное
 
     private func update(
         _ id: ComponentID,

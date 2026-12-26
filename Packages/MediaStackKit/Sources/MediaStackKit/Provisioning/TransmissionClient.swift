@@ -1,7 +1,8 @@
 import Foundation
 
-/// Merges app-managed values into Transmission's `settings.json` without
-/// discarding user preferences (speed limits, blocklists, and so on).
+/// Вносит управляемые приложением значения в `settings.json` Transmission,
+/// не отбрасывая пользовательские настройки (ограничения скорости,
+/// чёрные списки и так далее).
 struct TransmissionSettingsFile: Sendable {
     let fileURL: URL
 
@@ -18,7 +19,8 @@ struct TransmissionSettingsFile: Sendable {
         var rpcBindAddress: String = "127.0.0.1"
     }
 
-    /// Writes the required values. Existing unrelated keys stay untouched.
+    /// Записывает обязательные значения. Существующие посторонние ключи
+    /// остаются нетронутыми.
     @discardableResult
     func ensure(_ required: Required) throws -> Bool {
         var object: [String: Any] = [:]
@@ -80,7 +82,7 @@ struct TransmissionSettingsFile: Sendable {
     }
 }
 
-/// Minimal Transmission RPC client with the CSRF session-id handshake.
+/// Минимальный RPC-клиент Transmission с рукопожатием CSRF session-id.
 final class TransmissionClient: @unchecked Sendable {
     private let baseURL: URL
     private let username: String

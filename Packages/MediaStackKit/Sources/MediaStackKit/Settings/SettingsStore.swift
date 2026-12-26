@@ -1,21 +1,22 @@
 import Foundation
 
-/// One step of the raw-JSON settings migration chain.
+/// Шаг цепочки миграций настроек на сырой JSON.
 struct SettingsMigration {
     let fromVersion: Int
     let apply: (inout [String: Any]) throws -> Void
 }
 
-/// Ordered migrations applied before `settings.json` is decoded.
+/// Миграции, применяемые по порядку до декодирования `settings.json`.
 enum SettingsMigrations {
     static func all() -> [SettingsMigration] {
         return [
         SettingsMigration(fromVersion: 0) { object in
-            // Files written before schemaVersion existed are treated as v1.
+            // Файлы, записанные до появления schemaVersion, считаются v1.
             object["schemaVersion"] = 1
         },
         SettingsMigration(fromVersion: 1) { object in
-            // v2 introduced the network section (LAN exposure policy).
+            // В v2 появился раздел network (политика выставления в локальную
+            // сеть).
             if object["network"] == nil {
                 object["network"] = [
                     "allowLANAccess": false,
@@ -24,8 +25,9 @@ enum SettingsMigrations {
             }
         },
         SettingsMigration(fromVersion: 2) { object in
-            // v3 introduced the solver-only outbound proxy. Installations that
-            // never configured one keep talking to the network directly.
+            // В v3 появился исходящий прокси только для солвера. Установки,
+            // которые его никогда не настраивали, продолжают ходить в сеть
+            // напрямую.
             if object["proxy"] == nil {
                 object["proxy"] = [
                     "enabled": false,
@@ -35,16 +37,17 @@ enum SettingsMigrations {
             }
         },
         SettingsMigration(fromVersion: 3) { object in
-            // v4 introduced the browser choice. A missing identifier means the
-            // system default browser, which is the previous behaviour.
+            // В v4 появился выбор браузера. Отсутствующий идентификатор
+            // означает системный браузер по умолчанию — как и раньше.
             if object["browser"] == nil {
                 object["browser"] = [String: Any]()
             }
         },
         SettingsMigration(fromVersion: 4) { object in
-            // v5 changes the default log level from INFO to WARNING. The old
-            // schema cannot distinguish the default from a deliberate INFO
-            // choice, so INFO migrates once; explicit ERROR/DEBUG are kept.
+            // В v5 уровень журнала по умолчанию меняется с INFO на WARNING.
+            // В старой схеме нельзя отличить значение по умолчанию от
+            // осознанно выбранного INFO, поэтому INFO мигрирует один раз;
+            // явные ERROR/DEBUG сохраняются.
             if var logging = object["logging"] as? [String: Any],
                (logging["level"] as? String)?.lowercased() == "info" {
                 logging["level"] = "warning"
@@ -52,8 +55,9 @@ enum SettingsMigrations {
             }
         },
         SettingsMigration(fromVersion: 5) { object in
-            // v6 adds an opt-in proxy for Jellyfin/Radarr metadata. Existing
-            // installations keep talking to the network directly.
+            // В v6 добавляется прокси по желанию для метаданных Jellyfin/
+            // Radarr. Существующие установки продолжают ходить в сеть
+            // напрямую.
             if var proxy = object["proxy"] as? [String: Any] {
                 if proxy["useForMetadata"] == nil {
                     proxy["useForMetadata"] = false
@@ -69,9 +73,9 @@ enum SettingsMigrations {
             }
         },
         SettingsMigration(fromVersion: 6) { object in
-            // v7 replaces the single useForMetadata flag with an explicit
-            // per-component selection. Installations that opted in keep the
-            // previous set of components; everyone else opts out.
+            // В v7 один флаг useForMetadata заменяется явным выбором по
+            // компонентам. Установки, включившие его, сохраняют прежний набор
+            // компонентов; остальные остаются выключенными.
             if var proxy = object["proxy"] as? [String: Any] {
                 let optedIn = proxy.removeValue(forKey: "useForMetadata") as? Bool ?? false
                 proxy["metadataComponents"] = optedIn
@@ -88,8 +92,9 @@ enum SettingsMigrations {
             }
         },
         SettingsMigration(fromVersion: 7) { object in
-            // v8 adds a user-editable list of extra hosts that bypass the
-            // proxy. Empty keeps the generated loopback/private list alone.
+            // В v8 добавляется редактируемый пользователем список хостов,
+            // минующих прокси. Пустое значение оставляет сгенерированный
+            // список loopback и частных адресов как есть.
             if var proxy = object["proxy"] as? [String: Any] {
                 if proxy["bypassHosts"] == nil {
                     proxy["bypassHosts"] = ""
@@ -106,24 +111,25 @@ enum SettingsMigrations {
             }
         },
         SettingsMigration(fromVersion: 8) { object in
-            // v9 adds launch-time behaviour: whether components start with
-            // the app — the first-run flow already started them, ordinary
-            // launches did not — and whether the app itself starts at login,
-            // which stays opt-in.
+            // В v9 добавляется поведение при старте: запускаются ли компоненты
+            // вместе с приложением — при первом запуске они уже запускались, при
+            // обычных нет — и стартует ли само приложение при входе в системе;
+            // последнее остаётся по желанию пользователя.
             object["startComponentsAtLaunch"] = true
             object["launchAtLogin"] = false
         },
         SettingsMigration(fromVersion: 9) { object in
-            // v10 adds where the app presents itself. Existing installations
-            // keep the Dock, which is the behaviour they have been using.
+            // В v10 добавляется оболочка, в которой живёт приложение.
+            // Существующие установки остаются в Dock — так же, как и
+            // использовали до сих пор.
             object["interfaceMode"] = InterfaceMode.default.rawValue
         },
     ]
     }
 }
 
-/// Loads and saves `settings.json` atomically and migrates older schemas before
-/// decoding. Secrets are not part of this file.
+/// Атомарно загружает и сохраняет `settings.json` и мигрирует старые схемы
+/// до декодирования. Секретов в этом файле нет.
 struct SettingsStore {
     let fileURL: URL
     let migrations: [SettingsMigration]

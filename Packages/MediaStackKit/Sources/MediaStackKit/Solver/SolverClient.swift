@@ -1,21 +1,22 @@
 import Foundation
 
-/// Any engine that can turn a challenge URL into a browser solution.
+/// Любой движок, способный превратить URL challenge в браузерное решение.
 ///
-/// The automatic engine is `SolverClient`; the manual WKWebView flow provides
-/// the same shape so the UI can fall back without changing call sites.
+/// Автоматический движок — `SolverClient`; ручной поток на WKWebView
+/// предоставляет тот же интерфейс, чтобы UI мог переключиться без изменения
+/// мест вызова.
 protocol ChallengeSolver: Sendable {
     func solve(url: URL, timeout: TimeInterval) async throws -> SolverSolution
 }
 
-/// Client for the loopback FlareSolverr-compatible facade.
+/// Клиент loopback-фасада, совместимого с FlareSolverr.
 struct SolverClient: ChallengeSolver, Sendable {
     let client: HTTPClient
     let limits: SolverLimits
 
-    /// Only a loopback endpoint is allowed. The solver process itself binds to
-    /// `127.0.0.1`; refusing other hosts keeps a misconfigured port from
-    /// sending a challenge to a remote service.
+    /// Допускается только loopback-эндпоинт. Сам процесс решателя привязан к
+    /// `127.0.0.1`; отказ от других хостов не даёт при неверно настроенном
+    /// порту отправить challenge в удалённый сервис.
     init(
         baseURL: URL = URL(string: "http://127.0.0.1:8191")!,
         limits: SolverLimits = SolverLimits(),
@@ -41,8 +42,9 @@ struct SolverClient: ChallengeSolver, Sendable {
         return host == "127.0.0.1" || host == "::1" || host == "localhost"
     }
 
-    /// True when the facade answers its documentation route. `/health` runs a
-    /// real browser request, so it is too heavy for a status poll.
+    /// `true`, если фасад отвечает на маршрут документации. `/health` выполняет
+    /// настоящий запрос через браузер, поэтому он слишком тяжёл для опроса
+    /// статуса.
     func isReachable() async -> Bool {
         do {
             let result = try await client.request("GET", path: "/docs")
@@ -116,8 +118,8 @@ struct SolverClient: ChallengeSolver, Sendable {
         return solution
     }
 
-    /// Hands cookies obtained by the manual WKWebView challenge to the solver,
-    /// so the next Prowlarr request reuses the solved session.
+    /// Передаёт cookie, полученные при ручном challenge в WKWebView, решателю,
+    /// чтобы следующий запрос Prowlarr переиспользовал решённую сессию.
     func submitManualChallenge(_ result: ManualChallengeResult) async throws {
         var cookies = result.cookies.compactMap { $0.normalized() }
         guard !cookies.isEmpty else {
@@ -170,8 +172,9 @@ struct SolverClient: ChallengeSolver, Sendable {
         }
     }
 
-    /// FastAPI returns `{"detail": "..."}`; Byparr's own error shape uses
-    /// `message`. Accept both so the UI never shows raw JSON.
+    /// FastAPI возвращает `{"detail": "..."}`; собственный формат ошибок Byparr
+    /// использует `message`. Принимаются оба варианта, чтобы UI никогда не
+    /// показывал сырой JSON.
     private static func decodedMessage(from body: String) -> String? {
         guard let data = body.data(using: .utf8),
               let json = try? JSONDecoder().decode(JSONValue.self, from: data)
@@ -182,14 +185,14 @@ struct SolverClient: ChallengeSolver, Sendable {
     }
 }
 
-/// Payload accepted by the manual-cookie extension of the facade.
+/// Payload, принимаемый расширением фасада для ручных cookie.
 struct ManualCookiePayload: Codable, Sendable, Equatable {
     var url: String
     var userAgent: String
     var cookies: [SolverCookie]
 }
 
-/// Result of an interactive challenge solved in a hidden WKWebView.
+/// Результат интерактивного challenge, решённого в скрытом WKWebView.
 struct ManualChallengeResult: Sendable, Equatable {
     var url: URL
     var cookies: [SolverCookie]

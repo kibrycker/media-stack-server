@@ -1,26 +1,28 @@
 #!/usr/bin/env bash
 #
-# Sign a MediaStackServer.app bundle inside-out with a Developer ID.
+# Подпись бандла MediaStackServer.app изнутри наружу с помощью Developer ID.
 #
-# The bundle contains three kinds of native payload that must each carry a
-# hardened-runtime signature:
-#   * .NET apphosts (Jellyfin, Sonarr, Radarr, Prowlarr) and the CoreCLR;
-#   * Node.js and CPython, used by Seerr, Bazarr and the solver;
-#   * Chromium and its helper apps, used by the solver.
+# Бандл содержит три вида нативного контента, каждый из которых должен иметь
+# подпись hardened runtime:
+#   * .NET-аппхосты (Jellyfin, Sonarr, Radarr, Prowlarr) и CoreCLR;
+#   * Node.js и CPython, используемые Seerr, Bazarr и солвером;
+#   * Chromium и его вспомогательные приложения, используемые солвером.
 #
-# Signing the outer app alone is not enough: every nested executable is a
-# separate process and needs the JIT entitlements itself. Files are signed
-# deepest-first, then nested .app/.framework bundles, then the app.
+# Одной подписи внешнего приложения недостаточно: каждый вложенный
+# исполняемый файл — отдельный процесс, и ему самому нужны JIT-entitlements.
+# Файлы подписываются от самых глубоких к внешним, затем вложенные бандлы
+# .app/.framework, затем само приложение.
 #
-# Usage:
+# Использование:
 #   Scripts/sign.sh <path/to/MediaStackServer.app>
 #
-# Environment:
-#   MS_SIGN_IDENTITY       "Developer ID Application: ..." (default: first found)
-#   MS_ENTITLEMENTS        app entitlements (default: Packaging/MediaStackServer.entitlements)
-#   MS_NESTED_ENTITLEMENTS nested entitlements (default: Packaging/Nested.entitlements)
-#   MS_SIGN_TIMESTAMP=none disable the secure timestamp (offline/local builds)
-#   MS_SIGN_ADHOC=1        fall back to an ad-hoc signature when no identity exists
+# Переменные окружения:
+#   MS_SIGN_IDENTITY       "Developer ID Application: ..." (по умолчанию: первый найденный)
+#   MS_ENTITLEMENTS        entitlements приложения
+#                           (по умолчанию: Packaging/MediaStackServer.entitlements)
+#   MS_NESTED_ENTITLEMENTS вложенные entitlements (по умолчанию: Packaging/Nested.entitlements)
+#   MS_SIGN_TIMESTAMP=none отключить secure timestamp (офлайн/локальные сборки)
+#   MS_SIGN_ADHOC=1        при отсутствии идентификатора брать ad-hoc подпись
 
 set -euo pipefail
 
@@ -71,7 +73,7 @@ sign_one() {
 
 ms_log "signing $(basename "$app") as $identity"
 
-# 1. Every Mach-O payload, deepest first.
+# 1. Каждый Mach-O контент, от самого глубокого.
 macho_count=0
 while IFS= read -r file; do
     /usr/bin/file -b "$file" 2>/dev/null | /usr/bin/grep -q 'Mach-O' || continue
@@ -83,7 +85,7 @@ done < <(/usr/bin/find "$app/Contents" -type f \
     | /usr/bin/sort -rn \
     | /usr/bin/cut -f2-)
 
-# 2. Nested application and framework bundles, deepest first.
+# 2. Вложенные бандлы приложений и фреймворков, от самых глубоких.
 bundle_count=0
 while IFS= read -r bundle; do
     [[ "$bundle" == "$app" ]] && continue
@@ -95,8 +97,8 @@ done < <(/usr/bin/find "$app/Contents" -type d \
     | /usr/bin/sort -rn \
     | /usr/bin/cut -f2-)
 
-# 3. The app itself. This seals the bundle and signs the main executable with
-#    the app entitlements.
+# 3. Само приложение. Это запечатывает бандл и подписывает главный
+#    исполняемый файл с entitlements приложения.
 /usr/bin/codesign --force "$timestamp_arg" --options runtime \
     --entitlements "$app_entitlements" \
     --sign "$identity" "$app"

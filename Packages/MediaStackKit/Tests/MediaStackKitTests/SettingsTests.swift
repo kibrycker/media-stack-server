@@ -120,7 +120,7 @@ final class SettingsTests: XCTestCase {
         XCTAssertEqual(selected["HTTP_PROXY"], selected["HTTPS_PROXY"])
         XCTAssertEqual(selected["ALL_PROXY"], selected["HTTPS_PROXY"])
 
-        // Local and private addresses always bypass the proxy.
+        // Локальные и частные адреса всегда идут мимо прокси.
         let bypass = selected["NO_PROXY"] ?? ""
         XCTAssertTrue(bypass.contains("127.0.0.1"))
         XCTAssertTrue(bypass.contains("localhost"))
@@ -155,7 +155,7 @@ final class SettingsTests: XCTestCase {
         XCTAssertTrue(combined.contains("media.example"))
         XCTAssertTrue(combined.contains("10.1.0.0/24"))
         XCTAssertTrue(combined.contains("nas.local"))
-        // The generated entries are never lost or duplicated.
+        // Сгенерированные записи никогда не теряются и не дублируются.
         XCTAssertEqual(
             MetadataProxyEnvironment.bypassList(extra: "localhost"),
             base,
@@ -241,7 +241,7 @@ final class SettingsTests: XCTestCase {
         let backup = root.appendingPathComponent("settings.v1.bak")
         XCTAssertTrue(FileManager.default.fileExists(atPath: backup.path))
 
-        // The migration is persisted by the next save, not silently in memory only.
+        // Миграция сохраняется следующей записью, а не молча только в памяти.
         try store.save(loaded)
         let reloaded = try store.load()
         XCTAssertEqual(reloaded, loaded)
@@ -296,7 +296,7 @@ final class SettingsTests: XCTestCase {
         var loaded = try store.load()
         XCTAssertEqual(loaded.logging.level, .warning)
 
-        // The user explicitly chooses INFO again after the migration.
+        // Пользователь явно выбирает INFO снова после миграции.
         loaded.logging.level = .info
         try store.save(loaded)
 
@@ -466,7 +466,7 @@ final class SettingsTests: XCTestCase {
     }
 
     func testMigrationV6SplitsMetadataFlagIntoComponents() throws {
-        // A v6 installation that opted in keeps the same components.
+        // Установка v6, включившая эту опцию, сохраняет те же компоненты.
         var optedIn = makeSettingsFile(version: 6, level: "warning")
         optedIn["proxy"] = [
             "enabled": true,
@@ -481,7 +481,7 @@ final class SettingsTests: XCTestCase {
             loadedOptedIn.proxy.metadataComponents,
             ProxySettings.metadataComponentIDs
         )
-        // The migration is persisted by the next save.
+        // Миграция сохраняется следующей записью.
         try store.save(loadedOptedIn)
         let saved = try JSONSerialization.jsonObject(
             with: Data(contentsOf: store.fileURL)
@@ -492,7 +492,7 @@ final class SettingsTests: XCTestCase {
             "the flag must not survive the migration"
         )
 
-        // A v6 installation without the flag stays direct.
+        // Установка v6 без этого флага остаётся прямым подключением.
         var notOptedIn = makeSettingsFile(version: 6, level: "warning")
         notOptedIn["proxy"] = [
             "enabled": false,
@@ -520,7 +520,7 @@ final class SettingsTests: XCTestCase {
         XCTAssertEqual(loaded.proxy.metadataComponents, ["jellyfin", "sonarr"])
         XCTAssertEqual(loaded.proxy.bypassHosts, "")
 
-        // The field round-trips through a save.
+        // Поле переживает цикл «запись → чтение» через сохранение.
         var editable = loaded
         editable.proxy.bypassHosts = "nas.local"
         try store.save(editable)
@@ -530,7 +530,7 @@ final class SettingsTests: XCTestCase {
 
     func testMigrationV9AddsLaunchSettingsAndKeepsValues() throws {
         var v8 = makeSettingsFile(version: 8, level: "warning")
-        // A real v8 file already carries the fields that v6/v7 added.
+        // Настоящий файл v8 уже содержит поля, добавленные в v6/v7.
         v8["proxy"] = [
             "enabled": false,
             "server": "",
@@ -547,9 +547,9 @@ final class SettingsTests: XCTestCase {
         XCTAssertEqual(loaded.mediaDirectories, ["/Users/test/Series"])
         XCTAssertEqual(loaded.ports, ["sonarr": 8989])
 
-        // Both fields round-trip through a save, and the login-item intent is
-        // stored as a plain flag — the system registration status never
-        // reaches the file.
+        // Оба поля переживают цикл «запись → чтение» через сохранение, а намерение
+        // входа в систему хранится простым флагом — состояние регистрации в системе
+        // никогда не попадает в файл.
         var editable = loaded
         editable.startComponentsAtLaunch = false
         editable.launchAtLogin = true
@@ -574,13 +574,13 @@ final class SettingsTests: XCTestCase {
 
         settings.startComponentsAtLaunch = false
         XCTAssertFalse(settings.startsComponentsOnLaunch(onboardingCompleted: true))
-        // The first run always starts them: onboarding ends by showing
-        // working servers, whatever the setting says.
+        // Первый запуск всегда запускает их: онбординг заканчивается показом
+        // работающих серверов, что бы ни говорила настройка.
         XCTAssertTrue(settings.startsComponentsOnLaunch(onboardingCompleted: false))
     }
 
     func testSavingLaunchAtLoginKeepsSystemStateOutOfTheFile() throws {
-        // A file from before v9 still loads after the intent was saved.
+        // Файл до v9 по-прежнему загружается после сохранения намерения.
         var v8 = makeSettingsFile(version: 8, level: "warning")
         v8["proxy"] = [
             "enabled": false,
@@ -595,9 +595,9 @@ final class SettingsTests: XCTestCase {
         settings.launchAtLogin = true
         try store.save(settings)
 
-        // Only the intent is persisted: the registration state belongs to
-        // SMAppService and must never be mirrored into settings.json, or it
-        // would go stale and lie after the app moves or the user opts out.
+        // Сохраняется только намерение: состояние регистрации принадлежит
+        // SMAppService и никогда не должно попадать в settings.json, иначе оно
+        // устареет и солгёт после переезда приложения или отказа пользователя.
         let object = try JSONSerialization.jsonObject(
             with: Data(contentsOf: store.fileURL)
         ) as? [String: Any]
@@ -618,7 +618,7 @@ final class SettingsTests: XCTestCase {
     }
 
     func testMigrationV10AddsInterfaceModeAndKeepsValues() throws {
-        // A real v9 file carries the fields that v9 added.
+        // Настоящий файл v9 содержит поля, добавленные в v9.
         var v9 = makeSettingsFile(version: 9, level: "warning")
         v9["startComponentsAtLaunch"] = false
         v9["launchAtLogin"] = true
@@ -634,13 +634,13 @@ final class SettingsTests: XCTestCase {
         let loaded = try store.load()
         XCTAssertEqual(loaded.schemaVersion, AppSettings.currentSchemaVersion)
         XCTAssertEqual(loaded.interfaceMode, .dock)
-        // User values from v9 survive the migration untouched.
+        // Пользовательские значения из v9 переживают миграцию без изменений.
         XCTAssertFalse(loaded.startComponentsAtLaunch)
         XCTAssertTrue(loaded.launchAtLogin)
         XCTAssertEqual(loaded.mediaDirectories, ["/Users/test/Series"])
         XCTAssertEqual(loaded.ports, ["sonarr": 8989])
 
-        // The choice round-trips through a save.
+        // Выбор переживает цикл «запись → чтение» через сохранение.
         var editable = loaded
         editable.interfaceMode = .menuBar
         try store.save(editable)
@@ -650,7 +650,7 @@ final class SettingsTests: XCTestCase {
 
     func testUnknownInterfaceModeFallsBackToDock() throws {
         var v10 = makeSettingsFile(version: 10, level: "warning")
-        // Fields added by v9 are present in any real v10 file.
+        // Поля, добавленные в v9, присутствуют в любом настоящем файле v10.
         v10["startComponentsAtLaunch"] = true
         v10["launchAtLogin"] = false
         v10["interfaceMode"] = "floatingHud"
@@ -663,8 +663,8 @@ final class SettingsTests: XCTestCase {
         ]
         try JSONSerialization.data(withJSONObject: v10).write(to: store.fileURL)
 
-        // A value written by a newer app must not fail the load: the classic
-        // Dock behaviour is the safe interpretation.
+        // Значение, записанное более новым приложением, не должно ломать загрузку:
+        // классическое поведение Dock — безопасная интерпретация.
         let loaded = try store.load()
         XCTAssertEqual(loaded.interfaceMode, .dock)
         XCTAssertEqual(loaded.mediaDirectories, ["/Users/test/Series"])

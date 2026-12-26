@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
 #
-# Stage relocatable CPython runtimes from python-build-standalone.
+# Раскладка переносимых рантаймов CPython из python-build-standalone.
 #
-#   Bazarr  -> CPython 3.12 (widest wheel coverage)
-#   Solver  -> CPython 3.14 (Byparr requires ==3.14.*)
+#   Bazarr  -> CPython 3.12 (наибольшее покрытие wheel'ов)
+#   Solver  -> CPython 3.14 (Byparr требует ==3.14.*)
 #
-# Runtimes are shared: Vendor/runtimes/python-<version>, copied by release
-# packaging to Contents/Resources/Runtimes. Component wrappers resolve them
-# relative to their own directory, so no absolute paths are baked in.
+# Рантаймы общие: Vendor/runtimes/python-<version>, при сборке релиза они
+# копируются в Contents/Resources/Runtimes. Обёртки компонентов определяют их
+# относительно собственного каталога, поэтому абсолютные пути не зашиваются.
 #
-# Usage:
+# Использование:
 #   Scripts/fetch-python-runtime.sh [3.12|3.14|all]
 
 set -euo pipefail
@@ -21,7 +21,7 @@ ms_require_cmd curl tar shasum awk python3 lipo otool codesign
 RELEASE="20261124"
 BASE_URL="https://github.com/astral-sh/python-build-standalone/releases/download/$RELEASE"
 
-# version|component that pins the artifact in the lock file
+# версия|компонент, фиксирующий артефакт в файле блокировки
 RUNTIMES=(
     "3.12.16|bazarr"
     "3.14.10|solver"

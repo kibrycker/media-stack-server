@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
 #
-# Build a drag-to-Applications DMG from a signed .app.
+# Сборка DMG с перетаскиванием в Applications из подписанного .app.
 #
-# Usage:
+# Использование:
 #   Scripts/make-dmg.sh <path/to/MediaStackServer.app> <output.dmg>
 #
-# The DMG contains the app and an /Applications symlink, so Finder presents the
-# usual drag target. No administrator rights are required to install.
+# DMG содержит приложение и симлинк на /Applications, поэтому Finder
+# показывает привычную цель для перетаскивания. Для установки не нужны
+# права администратора.
 
 set -euo pipefail
 
@@ -42,7 +43,7 @@ ms_log "creating $(basename "$output")"
     -ov -format ULMO \
     "$output" >/dev/null
 
-# Sign the disk image as well, so Gatekeeper can assess the download itself.
+# Подписываем и образ диска, чтобы Gatekeeper мог оценить саму загрузку.
 identity="${MS_SIGN_IDENTITY:-}"
 if [[ "${MS_SKIP_SIGN:-0}" == "1" ]]; then
     identity=""

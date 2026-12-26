@@ -1,12 +1,12 @@
 import Foundation
 import Network
 
-/// Minimal HTTP/1.1 server for provisioning tests.
+/// Минимальный HTTP/1.1 сервер для тестов provisioning.
 ///
-/// It answers every request with a single response and closes the connection,
-/// which keeps parsing trivial. The production `HTTPClient` talks to it through
-/// `URLSession`, so the tests exercise the real request/response path instead of
-/// a mock of our own client.
+/// Он отвечает на каждый запрос одним ответом и закрывает соединение, что
+/// делает разбор тривиальным. Продакшен-`HTTPClient` общается с ним через
+/// `URLSession`, поэтому тесты проверяют реальный путь запроса/ответа, а не
+/// мок нашего собственного клиента.
 final class StubHTTPServer: @unchecked Sendable {
     typealias Handler = @Sendable (
         _ method: String,
@@ -14,9 +14,9 @@ final class StubHTTPServer: @unchecked Sendable {
         _ headers: [String: String]
     ) -> (status: Int, body: String)
 
-    /// Variant that also sees the request body, for routes whose contract
-    /// depends on it (Seerr's login, for example, rejects a body that carries
-    /// a hostname once one is configured).
+    /// Вариант, который также видит тело запроса, для маршрутов, чей контракт
+    /// зависит от него (например, вход в Seerr отклоняет тело с именем хоста,
+    /// если оно уже настроено).
     typealias BodyHandler = @Sendable (
         _ method: String,
         _ path: String,

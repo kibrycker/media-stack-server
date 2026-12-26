@@ -1,6 +1,6 @@
 import Foundation
 
-/// A validated TCP port. Construction fails outside `1...65535`.
+/// Проверенный TCP-порт. Создание не удаётся вне диапазона `1...65535`.
 struct Port: Hashable, Codable, Sendable, CustomStringConvertible, Comparable {
     let value: UInt16
 

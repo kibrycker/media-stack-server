@@ -1,7 +1,7 @@
 import AppKit
 import Foundation
 
-/// A browser shown in settings. `nil` stands for the macOS default handler.
+/// Браузер, показываемый в настройках. `nil` означает системный обработчик по умолчанию.
 struct BrowserOption: Identifiable, Hashable {
     let bundleIdentifier: String?
     let displayName: String
@@ -13,7 +13,7 @@ struct BrowserOption: Identifiable, Hashable {
 enum BrowserCatalog {
     private static let probeURL = URL(string: "https://example.com")!
 
-    /// Applications LaunchServices associates with http and https links.
+    /// Приложения, которые LaunchServices связывает со ссылками http и https.
     static func installed() -> [BrowserOption] {
         let http = URL(string: "http://example.com")!
         var urls = NSWorkspace.shared.urlsForApplications(toOpen: http)
@@ -51,8 +51,8 @@ struct BrowserOpenResult: Equatable {
 
 @MainActor
 enum BrowserLauncher {
-    /// Opens a URL in the selected browser. If the app is missing or fails to
-    /// launch, the system default handler is used instead.
+    /// Открывает URL в выбранном браузере. Если приложение отсутствует или не
+    /// запускается, вместо него используется системный обработчик по умолчанию.
     static func open(
         _ url: URL,
         bundleIdentifier: String?
@@ -69,7 +69,8 @@ enum BrowserLauncher {
             return openWithSystemDefault(url, usedFallback: true)
         }
 
-        // The app may still exist but no longer be registered for web links.
+        // Приложение может всё ещё существовать, но больше не зарегистрировано
+        // для открытия веб-ссылок.
         let handlers = NSWorkspace.shared.urlsForApplications(toOpen: url)
         let supportsURL = handlers.contains {
             $0.standardizedFileURL == applicationURL.standardizedFileURL

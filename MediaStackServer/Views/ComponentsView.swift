@@ -121,8 +121,8 @@ private struct ComponentRow: View {
                     model.showLog(for: manifest.componentID)
                 }
                 if manifest.id == "jellyfin" {
-                    // The operation is destructive and starts from Jellyfin;
-                    // other components get their buttons later (proposal.md).
+                    // Операция разрушительная и начинается с Jellyfin;
+                    // кнопки у остальных компонентов появятся позже (proposal.md).
                     let resetAllowed = !busy && status.state == .stopped
                     Button(model.localization[.actionResetData]) {
                         confirmingDataReset = true

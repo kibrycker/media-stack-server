@@ -1,11 +1,11 @@
 import Foundation
 
-/// Persisted progress of the first-run configuration of one component.
+/// Сохранённый прогресс конфигурации первого запуска одного компонента.
 ///
-/// A component is considered provisioned when every registered step has been
-/// completed at least once. Completed step identifiers are kept forever so a
-/// retry after a crash resumes from the first unfinished step and never repeats
-/// a side effect that already succeeded.
+/// Компонент считается провижиненным, когда каждый зарегистрированный шаг
+/// выполнен хотя бы раз. Идентификаторы выполненных шагов хранятся вечно,
+/// чтобы повтор после падения продолжался с первого незавершённого шага и
+/// никогда не повторял побочный эффект, который уже удался.
 struct ProvisioningProgress: Codable, Sendable, Equatable {
     var completedSteps: [String]
     var lastError: String?
@@ -31,7 +31,7 @@ struct ProvisioningProgress: Codable, Sendable, Equatable {
     }
 }
 
-/// Root document of `state/provisioning.json`.
+/// Корневой документ `state/provisioning.json`.
 struct ProvisioningLedger: Codable, Sendable, Equatable {
     static let currentSchemaVersion = 1
 
@@ -47,8 +47,8 @@ struct ProvisioningLedger: Codable, Sendable, Equatable {
     }
 }
 
-/// Loads and saves the provisioning ledger atomically. The file lives in the
-/// application support state directory, never in the bundle.
+/// Атомарно загружает и сохраняет ledger провижининга. Файл лежит в каталоге
+/// состояний application support, никогда в бандле.
 struct ProvisioningLedgerStore: Sendable {
     let fileURL: URL
 

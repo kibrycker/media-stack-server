@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 #
-# Regenerate Resources/NOTICE from the component manifest.
+# Перегенерация Resources/NOTICE из манифеста компонентов.
 #
-# Usage:
+# Использование:
 #   Scripts/generate-notice.sh
 
 set -euo pipefail

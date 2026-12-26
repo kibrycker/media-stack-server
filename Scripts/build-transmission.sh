@@ -1,24 +1,25 @@
 #!/usr/bin/env bash
 #
-# Build Transmission 4.1.4 (daemon + RPC) from source with static dependencies.
+# Сборка демона Transmission 4.1.4 (daemon + RPC) из исходников со статическими
+# зависимостями.
 #
-# There is no official macOS arm64 daemon build: the release DMG only contains
-# the GUI app, and Homebrew bottles link against /opt/homebrew. This script
-# therefore builds OpenSSL, libevent and curl as static libraries into a private
-# prefix and links transmission-daemon against them. The result only depends on
-# system frameworks and libSystem.
+# Официальной сборки демона для macOS arm64 нет: в релизном DMG только
+# GUI-приложение, а бутылки Homebrew ссылаются на /opt/homebrew. Поэтому этот
+# скрипт собирает OpenSSL, libevent и curl в статические библиотеки в приватный
+# префикс и линкует transmission-daemon с ними. Результат зависит только от
+# системных framework'ов и libSystem.
 #
-# Web UI assets are taken from the official notarized Transmission.app bundle
-# (Contents/Resources/public_html), because the source tarball does not ship the
-# generated web client.
+# Ресурсы Web UI берутся из официального, прошедшего notarization, бандла
+# Transmission.app (Contents/Resources/public_html), так как в исходном тарболле
+# нет собранного веб-клиента.
 #
-# Layout:
+# Структура:
 #   Vendor/components/transmission/4.1.4/
 #     transmission-daemon
-#     web/            web client (TRANSMISSION_WEB_HOME)
+#     web/            веб-клиент (TRANSMISSION_WEB_HOME)
 #     COPYING
 #
-# Usage:
+# Использование:
 #   Scripts/build-transmission.sh
 
 set -euo pipefail
@@ -51,8 +52,8 @@ ms_log "transmission $VERSION (static dependencies)"
 
 jobs="$(/usr/sbin/sysctl -n hw.ncpu)"
 
-# Fetch upstream checksums where they are published; otherwise the lock file
-# pins the archive (TOFU on the first run).
+# Забираем контрольные суммы у апстрима, где они опубликованы; иначе файл
+# блокировки фиксирует архив (TOFU при первом запуске).
 published_sha() {
     local url="$1" file
     file="$(/usr/bin/curl -fsSL --max-time 60 "$url" 2>/dev/null || true)"
@@ -201,8 +202,9 @@ else
     /bin/cp "$src/COPYING" "$dest/COPYING"
     /bin/chmod 755 "$dest/transmission-daemon-bin"
 
-    # Web client assets: the tarball has no generated web build, the official
-    # app bundle does. Copy them out of the read-only DMG mount.
+    # Ресурсы веб-клиента: в тарболле нет собранной веб-сборки, а в
+    # официальном бандле приложения они есть. Копируем их с read-only
+    # смонтированного DMG.
     ms_step "extracting web client from official DMG"
     mnt="$BUILD_ROOT/mnt"
     /bin/mkdir -p "$mnt"
@@ -221,8 +223,8 @@ else
     /bin/rm -rf "$mnt"
 fi
 
-# Transmission 4.1 has no --web-dir flag; the daemon locates the web client
-# through TRANSMISSION_WEB_HOME. Keep the public executable name stable.
+# В Transmission 4.1 нет флага --web-dir; демон находит веб-клиент через
+# TRANSMISSION_WEB_HOME. Сохраняем стабильное публичное имя исполняемого файла.
 cat > "$dest/transmission-daemon" <<'LAUNCHER'
 #!/bin/sh
 set -eu

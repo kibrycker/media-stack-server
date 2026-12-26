@@ -1,17 +1,17 @@
 #!/usr/bin/env bash
 #
-# Stage the official jellyfin-ffmpeg portable build for macOS arm64.
+# Раскладка официальной переносимой сборки jellyfin-ffmpeg для macOS arm64.
 #
-# ffmpeg/ffprobe are shipped as a shared tool: Jellyfin gets the directory via
-# `--ffmpeg`, Bazarr via its `ffprobe_path` setting. The build is static, so no
-# dylibs are copied.
+# ffmpeg/ffprobe поставляются как общий инструмент: Jellyfin получает каталог
+# через `--ffmpeg`, Bazarr — через настройку `ffprobe_path`. Сборка статическая,
+# поэтому dylibs не копируются.
 #
-# Usage:
+# Использование:
 #   Scripts/fetch-ffmpeg.sh
 #
-# Environment:
-#   MS_FORCE=1      re-extract even when the target directory exists
-#   MS_SKIP_SMOKE=1 skip `-version` smoke tests
+# Переменные окружения:
+#   MS_FORCE=1      повторно распаковать, даже если целевой каталог существует
+#   MS_SKIP_SMOKE=1 пропустить smoke-тесты `-version`
 
 set -euo pipefail
 
@@ -27,8 +27,8 @@ ms_log "ffmpeg $VERSION"
 archive="$MS_DOWNLOADS_DIR/ffmpeg/$(basename "$URL")"
 dest="$MS_TOOLS_DIR/ffmpeg/$VERSION"
 
-# The artifact is pinned on the jellyfin component (ffmpeg is not a catalog
-# component of its own). Reuse that pin when present.
+# Артефакт зафиксирован на компоненте jellyfin (ffmpeg не является отдельным
+# каталоговым компонентом). Переиспользуем эту фиксацию, если она есть.
 pinned="$(ms_lock_artifact_sha jellyfin "$(basename "$URL")")"
 
 ms_download "$URL" "$archive" "$pinned"

@@ -1,9 +1,9 @@
 import XCTest
 @testable import MediaStackKit
 
-/// Covers the data-reset operation (proposal.md): the secret whitelist, the
-/// directory removal with path validation, the operation order and the
-/// dependent-step map.
+/// Покрывает операцию сброса данных (proposal.md): белый список секретов,
+/// удаление каталогов с проверкой пути, порядок выполнения операций и
+/// карту зависимых шагов.
 final class ComponentResetTests: XCTestCase {
     private var root: URL!
     private var layout: DataLayout!
@@ -20,7 +20,7 @@ final class ComponentResetTests: XCTestCase {
         try? FileManager.default.removeItem(at: root)
     }
 
-    // MARK: - 1.1 Secret whitelist
+    // MARK: - 1.1 Белый список секретов
 
     func testOwnedSecretsAreAWhitelistForJellyfinOnly() {
         XCTAssertEqual(
@@ -31,13 +31,13 @@ final class ComponentResetTests: XCTestCase {
             ]
         )
 
-        // Shared keys belong to neighbours and must never be returned.
+        // Общие ключи принадлежат соседним компонентам и не должны возвращаться.
         let jellyfinKeys = ProvisioningSecretKey.owned(by: ComponentID("jellyfin"))
         XCTAssertFalse(jellyfinKeys.contains(ProvisioningSecretKey.servarrPassword))
         XCTAssertFalse(jellyfinKeys.contains(ProvisioningSecretKey.solverProxyPassword))
 
-        // Components without their own disposable secrets return nothing —
-        // nothing outside the whitelist is deleted by their reset.
+        // Компоненты без собственных одноразовых секретов возвращают пусто —
+        // их сброс не удаляет ничего вне белого списка.
         for id in ["sonarr", "radarr", "prowlarr", "transmission", "bazarr", "seerr", "solver"] {
             XCTAssertEqual(
                 ProvisioningSecretKey.owned(by: ComponentID(id)),
@@ -47,7 +47,7 @@ final class ComponentResetTests: XCTestCase {
         }
     }
 
-    // MARK: - 1.2 Directories and path validation
+    // MARK: - 1.2 Каталоги и проверка пути
 
     func testResetEmptiesComponentDirectoriesAndKeepsTheNeighbour() async throws {
         let jellyfin = ComponentID("jellyfin")
@@ -117,7 +117,7 @@ final class ComponentResetTests: XCTestCase {
             }
         }
 
-        // Validation runs before anything is removed.
+        // Проверка выполняется до того, как что-либо удалено.
         XCTAssertEqual(
             try secrets.secret(for: ProvisioningSecretKey.jellyfinAdminPassword),
             "pw"
@@ -129,7 +129,7 @@ final class ComponentResetTests: XCTestCase {
         )
     }
 
-    // MARK: - 1.3 Operation order: secrets → ledger → directories
+    // MARK: - 1.3 Порядок операций: секреты → журнал → каталоги
 
     func testResetRemovesOwnedSecretsAndLedgerButKeepsNeighbours() async throws {
         let jellyfin = ComponentID("jellyfin")
@@ -139,7 +139,7 @@ final class ComponentResetTests: XCTestCase {
         try secrets.setSecret("radarr-key", for: ProvisioningSecretKey.radarrAPIKey)
         try secrets.setSecret("servarr-pw", for: ProvisioningSecretKey.servarrPassword)
 
-        // The engine reads the ledger at init, so it must exist beforehand.
+        // Движок читает журнал при инициализации, поэтому он должен уже существовать.
         var ledger = ProvisioningLedger()
         ledger.components[jellyfin.rawValue] = ProvisioningProgress(
             completedSteps: ["jellyfin.wizard", "jellyfin.api-key"]
@@ -172,7 +172,7 @@ final class ComponentResetTests: XCTestCase {
         XCTAssertEqual(radarrProgress.completedSteps, ["radarr.config"])
     }
 
-    // MARK: - 1.4 Dependent steps
+    // MARK: - 1.4 Зависимые шаги
 
     func testResettingJellyfinRequeuesOnlyTheSeerrJellyfinStep() async throws {
         let jellyfin = ComponentID("jellyfin")
@@ -197,7 +197,7 @@ final class ComponentResetTests: XCTestCase {
         XCTAssertNil(seerrProgress.completedAt)
     }
 
-    // MARK: - Helpers
+    // MARK: - Вспомогательные методы
 
     private var store: ProvisioningLedgerStore {
         ProvisioningLedgerStore(

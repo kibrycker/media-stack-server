@@ -19,8 +19,8 @@ enum LogLevel: String, Codable, Sendable, CaseIterable, Comparable {
         lhs.rank < rhs.rank
     }
 
-    /// Levels displayed for a configured minimum level. A `warning` setting
-    /// shows errors and warnings, while `debug` shows everything.
+    /// Уровни, отображаемые для заданного минимального уровня. Настройка
+    /// `warning` показывает ошибки и предупреждения, а `debug` — всё.
     static func visible(upTo level: LogLevel) -> Set<LogLevel> {
         Set(allCases.filter { $0 <= level })
     }
@@ -68,7 +68,8 @@ struct UpdateSettings: Codable, Sendable, Equatable {
 
 struct NetworkSettings: Codable, Sendable, Equatable {
     var allowLANAccess: Bool
-    /// Only user-facing services may be exposed; internal APIs stay on loopback.
+    /// В локальную сеть могут выставляться только пользовательские сервисы;
+    /// внутренние API остаются на loopback.
     var lanComponents: [String]
 
     init(allowLANAccess: Bool = false, lanComponents: [String] = ["jellyfin", "seerr"]) {
@@ -77,23 +78,24 @@ struct NetworkSettings: Codable, Sendable, Equatable {
     }
 }
 
-/// Outbound proxy for the solver's browser engine and, when explicitly
-/// enabled, for metadata requests of Jellyfin and Radarr. The password is
-/// deliberately absent: it lives in the Keychain.
+/// Исходящий прокси для браузерного движка солвера и, когда явно включён,
+/// для запросов метаданных Jellyfin и Radarr. Пароль намеренно отсутствует:
+/// он хранится в Keychain.
 struct ProxySettings: Codable, Sendable, Equatable {
-    /// Components whose outbound requests may be routed through the proxy for
-    /// metadata. The user opts in per component; everyone else keeps the
-    /// direct connection.
+    /// Компоненты, чьи исходящие запросы за метаданными могут идти через
+    /// прокси. Пользователь включает их поштучно; остальные сохраняют
+    /// прямое соединение.
     static let metadataComponentIDs = ["jellyfin", "radarr", "sonarr"]
 
     var enabled: Bool
     var server: String
     var username: String
-    /// Selected components (a subset of `metadataComponentIDs`) that reach
-    /// TMDb/TVDB through the proxy.
+    /// Выбранные компоненты (подмножество `metadataComponentIDs`), которые
+    /// ходят в TMDb/TVDB через прокси.
     var metadataComponents: [String]
-    /// Extra comma-separated hosts, domains or CIDR ranges that must bypass
-    /// the proxy, appended to the standard local/private list.
+    /// Дополнительные хосты, домены или диапазоны CIDR через запятую,
+    /// которые должны миновать прокси; дописываются к стандартному списку
+    /// локальных и частных адресов.
     var bypassHosts: String
 
     init(
@@ -110,8 +112,9 @@ struct ProxySettings: Codable, Sendable, Equatable {
         self.bypassHosts = bypassHosts
     }
 
-    /// Returns the normalized issues for the proxy fields. `AppSettings.validate`
-    /// exposes them with the `proxy.server` and `proxy.username` field names.
+    /// Возвращает нормализованные замечания по полям прокси.
+    /// `AppSettings.validate` выдаёт их с именами полей `proxy.server`
+    /// и `proxy.username`.
     func validate() -> [(field: String, message: String)] {
         guard enabled else { return [] }
 
@@ -211,7 +214,8 @@ struct ProxySettings: Codable, Sendable, Equatable {
     }
 }
 
-/// Browser used for every component web UI. `nil` means the macOS default.
+/// Браузер для веб-интерфейса каждого компонента. `nil` означает браузер
+/// по умолчанию в macOS.
 struct BrowserSettings: Codable, Sendable, Equatable {
     var bundleIdentifier: String?
 
@@ -220,9 +224,9 @@ struct BrowserSettings: Codable, Sendable, Equatable {
     }
 }
 
-/// Where the app presents itself: in the Dock or in the menu bar. Stored as a
-/// raw value so an unknown future value degrades to the default instead of
-/// failing the whole settings file.
+/// Где приложение показывается: в Dock или в меню баре. Храним как raw
+/// value, чтобы неизвестное будущее значение деградировало к значению по
+/// умолчанию, а не ломало весь файл настроек.
 enum InterfaceMode: String, Codable, Sendable, CaseIterable {
     case dock
     case menuBar
@@ -231,13 +235,15 @@ enum InterfaceMode: String, Codable, Sendable, CaseIterable {
 
     init(from decoder: Decoder) throws {
         let raw = try decoder.singleValueContainer().decode(String.self)
-        // Tolerate a value written by a newer app: anything unrecognised
-        // means the classic Dock behaviour instead of failing the load.
+        // Терпим значение, записанное более новой версией приложения: всё
+        // нераспознанное означает классическое поведение Dock вместо сбоя
+        // загрузки.
         self = InterfaceMode(rawValue: raw) ?? .default
     }
 }
 
-/// Persisted application settings. Secrets never live here; they are stored in Keychain.
+/// Сохраняемые настройки приложения. Секреты здесь никогда не живут; они
+/// хранятся в Keychain.
 struct AppSettings: Codable, Sendable, Equatable {
     static let currentSchemaVersion = 10
 
@@ -247,15 +253,16 @@ struct AppSettings: Codable, Sendable, Equatable {
     var componentConfigDirectories: [String: String]
     var ports: [String: Int]
     var autoStart: [String: Bool]
-    /// Whether components start on their own when the app launches. The
-    /// per-component `autoStart` decides which ones; this decides whether the
-    /// launch starts any at all.
+    /// Запускаются ли компоненты сами при старте приложения. Покомпонентный
+    /// `autoStart` решает, какие именно; здесь решается, запускать ли при
+    /// старте вообще хоть какие-то.
     var startComponentsAtLaunch: Bool
-    /// Intent to register the app as a login item. The system registration is
-    /// the source of truth for the actual state and is shown separately.
+    /// Намерение зарегистрировать приложение как login item. Источник истины
+    /// для фактического состояния — системная регистрация, и показывается
+    /// она отдельно.
     var launchAtLogin: Bool
-    /// Where the app lives: the Dock (default) or the menu bar. Applied on
-    /// save, not on the next launch.
+    /// Где живёт приложение: в Dock (по умолчанию) или в меню баре.
+    /// Применяется при сохранении, а не при следующем запуске.
     var interfaceMode: InterfaceMode
     var logging: LoggingSettings
     var updates: UpdateSettings
@@ -309,11 +316,11 @@ struct AppSettings: Codable, Sendable, Equatable {
         autoStart[manifest.id] == false && !manifest.required
     }
 
-    /// Whether the launch of the app starts components on its own.
+    /// Запускает ли старт приложения компоненты самостоятельно.
     ///
-    /// The first-run flow always starts them — the last onboarding step shows
-    /// working servers, so honouring the setting there would make onboarding
-    /// claim readiness it does not have. Afterwards the setting decides.
+    /// При первом запуске они всегда стартуют — последний шаг онбординга
+    /// показывает работающие серверы, поэтому почтить настройку там значило
+    /// бы заявить о готовности, которой нет. Дальше решает настройка.
     func startsComponentsOnLaunch(onboardingCompleted: Bool) -> Bool {
         !onboardingCompleted || startComponentsAtLaunch
     }
@@ -521,7 +528,8 @@ extension AppSettings {
         return issues
     }
 
-    /// Checks that user-selected directories can actually be written.
+    /// Проверяет, что выбранные пользователем каталоги действительно
+    /// доступны на запись.
     func validatePaths(createIfNeeded: Bool = true) throws {
         if !downloadDirectory.isEmpty {
             try DataLayout.validateWritableDirectory(

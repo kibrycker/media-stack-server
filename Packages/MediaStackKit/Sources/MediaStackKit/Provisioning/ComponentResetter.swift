@@ -1,10 +1,11 @@
 import Foundation
 
-/// The ledger-facing half of a data reset: forgetting provisioning progress.
+/// Та часть сброса данных, что работает с ledger: забывание прогресса
+/// провижининга.
 ///
-/// Declared as a protocol so `ComponentResetter` is testable without building
-/// a real engine, and as `async` because the only implementation is the
-/// `ProvisioningEngine` actor.
+/// Объявлено как протокол, чтобы `ComponentResetter` можно было тестировать
+/// без сборки настоящего движка, и как `async`, потому что единственная
+/// реализация — актор `ProvisioningEngine`.
 protocol ProvisioningResetting: Sendable {
     func reset(_ id: ComponentID) async
     func resetSteps(_ stepIDs: Set<String>, for id: ComponentID) async
@@ -44,23 +45,24 @@ enum ComponentResetError: Error, Equatable, Sendable, LocalizedError {
     }
 }
 
-/// Deletes one component's own data so the next start provisions it from
-/// scratch (proposal.md).
+/// Удаляет собственные данные компонента, чтобы следующий запуск провижинил
+/// его заново (proposal.md).
 ///
-/// The order is the safety property (design.md, decision 2): secrets first,
-/// then the provisioning ledger — including the steps of neighbours that were
-/// configured from this component's data — then the directories, which are
-/// recreated empty so the next start never fails on a missing directory. If an
-/// early step fails nothing is lost that provisioning cannot regenerate; if a
-/// late step fails the ledger already points at a full re-provision.
+/// Порядок — это свойство безопасности (design.md, решение 2): сначала
+/// секреты, затем ledger провижининга — включая шаги соседей, настроенных
+/// из данных этого компонента, — затем каталоги, которые пересоздаются
+/// пустыми, чтобы следующий запуск никогда не падал из-за отсутствующего
+/// каталога. Если падает ранний шаг, не теряется ничего, что провижининг не
+/// может воссоздать; если падает поздний шаг, ledger уже указывает на
+/// полное перепровижинивание.
 ///
-/// The caller must have verified the component is stopped; the runtime checks
-/// the state again immediately before calling. Media libraries and downloads
-/// never live under `components/<id>/` and are never touched.
+/// Вызывающий должен убедиться, что компонент остановлен; рантайм повторно
+/// проверяет состояние непосредственно перед вызовом. Медиатеки и загрузки
+/// никогда не находятся под `components/<id>/` и не затрагиваются.
 struct ComponentResetter: Sendable {
-    /// Steps of *other* components that were configured from this component's
-    /// data (design.md, decision 4). Resetting a component forgets only these
-    /// steps through `resetSteps` — never a cascade reset of the neighbour.
+    /// Шаги *других* компонентов, настроенных из данных этого компонента
+    /// (design.md, решение 4). Сброс компонента забывает только эти шаги
+    /// через `resetSteps` — никогда не каскадный сброс соседа.
     static let dependentSteps: [ComponentID: [(component: ComponentID, steps: Set<String>)]] = [
         ComponentID("jellyfin"): [(ComponentID("seerr"), ["seerr.jellyfin"])],
     ]
@@ -85,30 +87,31 @@ struct ComponentResetter: Sendable {
         self.secretKeys = secretKeys
     }
 
-    /// Removes the component's secrets, ledger progress (own and dependent)
-    /// and `config`/`data`/`cache` directories, then recreates them empty.
+    /// Удаляет секреты компонента, прогресс в ledger (собственный и
+    /// зависимый) и каталоги `config`/`data`/`cache`, затем пересоздаёт их
+    /// пустыми.
     ///
-    /// - Throws: `ComponentResetError` when the path is not the component's
-    ///   own directory, when a directory cannot be deleted (the failing path is
-    ///   named) or when the empty directories cannot be recreated. Secrets are
-    ///   only removed after the path check passes.
+    /// - Throws: `ComponentResetError`, если путь не является собственным
+    ///   каталогом компонента, если каталог не удалось удалить (в ошибке
+    ///   называется неудачный путь) или если пустые каталоги не удалось
+    ///   пересоздать. Секреты удаляются только после успешной проверки пути.
     func reset(_ id: ComponentID) async throws {
         let root = try validatedRoot(id)
 
-        // 1. Secrets: Keychain entries die first, so a failure further down
-        //    leaves a system that provisioning converges with new keys.
+        // 1. Секроты: записи Keychain умирают первыми, поэтому сбой ниже
+        //    оставляет систему, к которой провижининг сходится с новыми ключами.
         for key in secretKeys(id) {
             try secrets.removeSecret(for: key)
         }
 
-        // 2. Ledger: the component's own progress, then the neighbour steps
-        //    that consumed its data (`seerr.jellyfin` after a Jellyfin reset).
+        // 2. Ledger: собственный прогресс компонента, затем шаги соседа,
+        //    потребившие его данные (`seerr.jellyfin` после сброса Jellyfin).
         await ledger.reset(id)
         for dependency in Self.dependentSteps[id] ?? [] {
             await ledger.resetSteps(dependency.steps, for: dependency.component)
         }
 
-        // 3. Directories: one by one; the error names the path that failed.
+        // 3. Каталоги: по одному; ошибка называет путь, вызвавший сбой.
         let fileManager = FileManager.default
         for directory in [
             layout.configDirectory(id),
@@ -136,12 +139,13 @@ struct ComponentResetter: Sendable {
         }
     }
 
-    /// Resolves `components/<id>/` and refuses anything else.
+    /// Разрешает `components/<id>/` и отвергает всё остальное.
     ///
-    /// A crafted identifier (`../shared`, `jellyfin/config`) or a symlink
-    /// escape standardizes to a path whose parent is not the components
-    /// directory, so the deletion cannot be aimed anywhere but the component's
-    /// own root (design.md, Risks: «Сброс чужого каталога»).
+    /// Подделанный идентификатор (`../shared`, `jellyfin/config`) или
+    /// побег через symlink нормализуется в путь, чей родитель — не каталог
+    /// компонентов, поэтому удаление нельзя направить никуда, кроме
+    /// собственного корня компонента (design.md, Риски: «Сброс чужого
+    /// каталога»).
     private func validatedRoot(_ id: ComponentID) throws -> URL {
         let root = layout.componentRoot(id)
             .standardizedFileURL

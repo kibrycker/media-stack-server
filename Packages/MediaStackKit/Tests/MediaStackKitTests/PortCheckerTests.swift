@@ -2,10 +2,11 @@ import Darwin
 import XCTest
 @testable import MediaStackKit
 
-/// The probe must see every listener a component may leave behind: Servarr
-/// applications bind the IPv6 wildcard, Transmission and Bazarr the IPv4 one,
-/// and a probe of a single address reports the others as free — which let a
-/// new spawn race the old socket and die with “address already in use”.
+/// Проверка должна видеть каждый слушатель, который компонент мог оставить:
+/// приложения Servarr привязываются к wildcard IPv6, Transmission и Bazarr —
+/// к IPv4, а проверка одного адреса сообщает остальные как свободные — из-за
+/// чего новый запуск вступал в гонку за старый сокет и умирал с
+/// «address already in use».
 final class PortCheckerTests: XCTestCase {
     func testFreePortIsFree() {
         let port = TestSupport.freePort()

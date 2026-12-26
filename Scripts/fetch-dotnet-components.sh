@@ -1,18 +1,18 @@
 #!/usr/bin/env bash
 #
-# Download the self-contained .NET server payloads: Jellyfin, Sonarr, Radarr
-# and Prowlarr (macOS arm64). No .NET SDK is required: every archive already
-# contains its own runtime and, for Jellyfin, the prebuilt web client.
+# Загрузка самодостаточных серверных .NET контентов: Jellyfin, Sonarr, Radarr
+# и Prowlarr (macOS arm64). .NET SDK не требуется: каждый архив уже содержит
+# собственный рантайм, а для Jellyfin — готовый веб-клиент.
 #
-# Usage:
+# Использование:
 #   Scripts/fetch-dotnet-components.sh [component ...]
 #
-# With no arguments all four components are staged. Pass ids to refresh a
-# subset, e.g. `Scripts/fetch-dotnet-components.sh jellyfin`.
+# Без аргументов раскладываются все четыре компонента. Передайте id, чтобы
+# обновить подмножество, например `Scripts/fetch-dotnet-components.sh jellyfin`.
 #
-# Environment:
-#   MS_FORCE=1      re-extract even when the target directory exists
-#   MS_SKIP_SMOKE=1 skip `--version` smoke tests
+# Переменные окружения:
+#   MS_FORCE=1      повторно распаковать, даже если целевой каталог существует
+#   MS_SKIP_SMOKE=1 пропустить smoke-тесты `--version`
 
 set -euo pipefail
 
@@ -20,7 +20,7 @@ source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/common.sh"
 
 ms_require_cmd curl tar shasum awk python3 lipo otool
 
-# id|version|archive URL|executable|expected --version output|readiness port
+# id|версия|URL архива|исполняемый файл|ожидаемый вывод --version|порт готовности
 COMPONENTS=(
     "jellyfin|12.4|https://repo.jellyfin.org/files/server/macos/stable/v12.4/arm64/jellyfin_12.4-arm64.tar.xz|jellyfin|Jellyfin.Server 12.4.0.0|8096"
     "sonarr|4.0.20.3014|https://github.com/Sonarr/Sonarr/releases/download/v4.0.20.3014/Sonarr.main.4.0.20.3014.osx-arm64.tar.gz|Sonarr|4.0.20.3014|8989"
@@ -28,9 +28,9 @@ COMPONENTS=(
     "prowlarr|3.1.0.5799|https://github.com/Prowlarr/Prowlarr/releases/download/v3.1.0.5799/Prowlarr.master.3.1.0.5799.osx-core-arm64.tar.gz|Prowlarr|3.1.0.5799|9696"
 )
 
-# *arr servers do not implement `--version`: they treat unknown arguments as
-# "start the server". Smoke them by booting with a private data directory and
-# waiting for `/ping`, then assert the version in the startup log.
+# Серверы *arr не реализуют `--version`: неизвестные аргументы они трактуют
+# как «запустить сервер». Проверяем их запуском с приватным каталогом данных
+# и ожиданием `/ping`, затем сверяем версию в логе запуска.
 smoke_arr() {
     local id="$1" exe="$2" version="$3" port="$4"
     [[ "${MS_SKIP_SMOKE:-0}" == "1" ]] && return 0
@@ -122,7 +122,7 @@ for spec in "${COMPONENTS[@]}"; do
     ms_adhoc_sign_tree "$dest"
 
     if [[ "$id" == "jellyfin" ]]; then
-        # Jellyfin prints the version to stderr and exits with status 1.
+        # Jellyfin печатает версию в stderr и завершается с кодом 1.
         MS_SMOKE_ALLOW_NONZERO=1 ms_smoke_version "$dest/$executable" "$expected"
     else
         smoke_arr "$id" "$dest/$executable" "$version" "$port"

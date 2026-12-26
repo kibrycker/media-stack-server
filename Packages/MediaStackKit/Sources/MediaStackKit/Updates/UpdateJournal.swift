@@ -7,8 +7,8 @@ enum UpdateResult: String, Codable, Sendable {
     case skipped
 }
 
-/// One record in the update history. Kept even when an install fails so the UI
-/// can explain what happened and point at the log.
+/// Запись в истории обновлений. Сохраняется даже при неудачной установке,
+/// чтобы UI мог объяснить произошедшее и указать на журнал.
 struct UpdateJournalEntry: Codable, Sendable, Equatable, Identifiable {
     var id: UUID
     var componentID: String
@@ -46,7 +46,7 @@ struct UpdateJournalEntry: Codable, Sendable, Equatable, Identifiable {
     }
 }
 
-/// Append-only update history persisted as JSON.
+/// История обновлений, которая дополняется только добавлением, в формате JSON.
 struct UpdateJournal: Sendable {
     let fileURL: URL
     var maxEntries: Int = 500
@@ -88,8 +88,9 @@ struct UpdateJournal: Sendable {
     }
 }
 
-/// Operations the coordinator needs. Implemented by the app runtime; tests use
-/// a scripted double to simulate a healthy update and a failed health check.
+/// Операции, необходимые координатору. Реализуются рантаймом приложения;
+/// тесты используют подделку со сценарием успешного обновления и неудачной
+/// проверки здоровья.
 protocol UpdateOperations: Sendable {
     func installedVersion(_ id: ComponentID) async -> String?
     func download(_ update: ComponentUpdate) async throws -> URL
@@ -107,7 +108,8 @@ protocol UpdateOperations: Sendable {
     func logPath(_ id: ComponentID) async -> URL?
 }
 
-/// Executes one component update with backup, health check and rollback.
+/// Выполняет обновление одного компонента: резервную копию, проверку
+/// здоровья и откат.
 actor UpdateCoordinator {
     let operations: any UpdateOperations
     let journal: UpdateJournal
@@ -123,9 +125,10 @@ actor UpdateCoordinator {
         self.healthTimeout = healthTimeout
     }
 
-    /// Runs the full sequence. A failure after installation restores the backup,
-    /// starts the old version and records `rolledBack`; the caller never sees a
-    /// half-updated component without an explanation.
+    /// Запускает полную последовательность. Сбой после установки
+    /// восстанавливает резервную копию, запускает старую версию и записывает
+    /// `rolledBack`; вызывающий никогда не увидит наполовину обновлённый
+    /// компонент без объяснения.
     @discardableResult
     func apply(_ planned: PlannedUpdate) async -> UpdateJournalEntry {
         let id = planned.update.componentID
@@ -197,8 +200,9 @@ actor UpdateCoordinator {
                 }
             } else {
                 entry.result = .failed
-                // A component stopped for a failed download/verification must
-                // be brought back even though nothing was installed.
+                // Компонент, остановленный из-за неудачной загрузки или
+                // проверки, нужно запустить снова, даже если ничего не было
+                // установлено.
                 if let fromVersion = SemanticVersion(planned.fromVersion) {
                     _ = fromVersion
                     try? await operations.start(id)

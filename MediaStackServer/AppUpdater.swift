@@ -1,12 +1,12 @@
 import Foundation
 import Sparkle
 
-/// Owns Sparkle's standard updater.
+/// Владеет стандартным апдейтером Sparkle.
 ///
-/// Sparkle reads `SUFeedURL` and `SUPublicEDKey` from Info.plist. Release builds
-/// pass them through `MS_APPCAST_URL` and `MS_UPDATE_PUBLIC_KEY`; local builds
-/// leave them empty, and in that case the updater is never started, so no
-/// misconfiguration alert appears.
+/// Sparkle читает `SUFeedURL` и `SUPublicEDKey` из Info.plist. Release-сборки
+/// передают их через `MS_APPCAST_URL` и `MS_UPDATE_PUBLIC_KEY`; локальные сборки
+/// оставляют их пустыми, и в этом случае апдейтер никогда не запускается, поэтому
+/// предупреждение о неверной конфигурации не появляется.
 @MainActor
 final class AppUpdater {
     static let shared = AppUpdater()
@@ -25,11 +25,11 @@ final class AppUpdater {
         )
     }
 
-    /// True when a signed feed and public key are present in the bundle.
+    /// Истинно, когда в бандле присутствуют подписанный appcast и открытый ключ.
     var isAvailable: Bool { controller != nil }
 
-    /// Shows Sparkle's standard UI. Installation only starts after the user
-    /// confirms the update there.
+    /// Показывает стандартный интерфейс Sparkle. Установка начинается только после
+    /// того, как пользователь подтвердит обновление там.
     func checkForUpdates() {
         controller?.updater.checkForUpdates()
     }

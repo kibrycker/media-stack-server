@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
 #
-# Submit a signed .app or .dmg to Apple's notary service and staple the ticket.
+# Отправка подписанного .app или .dmg в службу нотаризации Apple и
+# прикрепление (stapling) билета.
 #
-# Credentials, in order of precedence:
-#   MS_NOTARY_PROFILE      keychain profile created with `notarytool store-credentials`
+# Учётные данные, в порядке приоритета:
+#   MS_NOTARY_PROFILE      профиль keychain, созданный через `notarytool store-credentials`
 #   APPLE_ID + APPLE_TEAM_ID + APPLE_APP_PASSWORD
 #
-# Usage:
+# Использование:
 #   Scripts/notarize.sh <path/to/artifact>
 
 set -euo pipefail
@@ -42,7 +43,7 @@ trap cleanup EXIT
 submit_target="$target"
 staple_target="$target"
 if [[ -d "$target" ]]; then
-    # notarytool accepts archives, not bundle directories.
+    # notarytool принимает архивы, а не каталоги бандлов.
     work="$(/usr/bin/mktemp -d "${TMPDIR:-/tmp}/mediastack-notary.XXXXXX")"
     submit_target="$work/$(basename "$target").zip"
     /usr/bin/ditto -c -k --keepParent "$target" "$submit_target"

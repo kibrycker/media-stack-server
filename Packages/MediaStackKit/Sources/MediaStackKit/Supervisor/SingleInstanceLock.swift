@@ -1,7 +1,8 @@
 import Darwin
 import Foundation
 
-/// Advisory lock that prevents two app instances from managing the same data set.
+/// Рекомендательная блокировка, не позволяющая двум экземплярам приложения
+/// работать с одним набором данных.
 final class SingleInstanceLock: @unchecked Sendable {
     private var descriptor: Int32 = -1
     private let lock = NSLock()

@@ -1,17 +1,17 @@
 #!/usr/bin/env bash
 #
-# Build Seerr 3.5.2 from source and stage a production tree.
+# Сборка Seerr 3.5.2 из исходников и раскладка продакшн-дерева.
 #
-# Seerr is a Next.js + Express application. The production tree mirrors the
-# upstream Docker image: compiled `dist/`, `.next/`, `public/` and pruned
-# production `node_modules/`, running on the shared Node.js 22 runtime.
+# Seerr — приложение Next.js + Express. Продакшн-дерево повторяет официальный
+# Docker-образ: скомпилированные `dist/`, `.next/`, `public/` и обрезанный
+# продакшн `node_modules/`, работающие на общем рантайме Node.js 22.
 #
-# Layout:
+# Структура:
 #   Vendor/components/seerr/3.5.2/
-#     app/       production tree
-#     seerr      launcher (resolves runtime relative to itself)
+#     app/       продакшн-дерево
+#     seerr      лаунчер (определяет рантайм относительно себя)
 #
-# Usage:
+# Использование:
 #   Scripts/build-seerr.sh
 
 set -euo pipefail
@@ -23,8 +23,9 @@ ms_require_cmd curl tar shasum awk python3 lipo otool codesign make
 VERSION="3.5.2"
 NODE_VERSION="22.23.5"
 PNPM_VERSION="10.24.0"
-# Seerr 3.5.2 pins next 16.4.2, which is covered by the GHSA advisories
-# fixed in 16.4.6 (moderate: cache leaks, SVG bypass, cookie exposure).
+# Seerr 3.5.2 фиксирует next 16.4.2, на который распространяются advisory из
+# GHSA, исправленные в 16.4.6 (средняя серьёзность: утечки кэша, обход SVG,
+# утечка cookie).
 NEXT_VERSION="16.4.6"
 
 URL="https://github.com/seerr-team/seerr/archive/refs/tags/v$VERSION.tar.gz"
@@ -122,8 +123,8 @@ else
         ms_die "pnpm prune failed"
     }
 
-    # Mirrors the upstream Docker image: no sources, no build toolchain, no
-    # source maps, no caches.
+    # Повторяем официальный Docker-образ: без исходников, без тулчейна
+    # сборки, без source maps и без кэшей.
     /bin/rm -rf "$work/src" "$work/server" "$work/cypress" "$work/tests" \
         "$work/.github" "$work/.vscode" "$work/.git" "$work/.next/cache"
     /usr/bin/find "$work/.next" "$work/dist" -name '*.map' -delete 2>/dev/null || true
@@ -140,11 +141,12 @@ else
     ms_step "staged ${dest#$MS_ROOT/}/app"
 fi
 
-# Seerr talks to api.github.com for its version badge. With no internet - a
-# normal state for a media server - axios has no timeout here and the request
-# can hang for over a minute, which stalls the UI and the /status endpoint.
-# Give the GitHub client a bounded timeout and stop checking for updates on
-# fresh installs; the user can still enable the check in settings.
+# Seerr обращается к api.github.com за бейджем версии. Без интернета —
+# обычного состояния для медиасервера — у axios здесь нет таймаута, и запрос
+# может зависнуть больше чем на минуту, что останавливает UI и эндпоинт
+# /status. Задаём клиенту GitHub ограниченный таймаут и отключаем проверку
+# обновлений на свежих установках; пользователь всё ещё может включить её в
+# настройках.
 /usr/bin/python3 - "$dest/app" <<'PY'
 import pathlib
 import sys
@@ -188,9 +190,9 @@ for path, old, new, expected in patches:
     print(f"patched {path.name}")
 PY
 
-# Some npm packages ship prebuilt native modules for every OS and architecture.
-# The bundle is arm64-only, so non-matching macOS prebuilds are dead weight and
-# would fail the portability audit.
+# Некоторые npm-пакеты поставляют готовые нативные модули для каждой ОС и
+# архитектуры. Бандл только под arm64, поэтому неподходящие макосные
+# prebuilds — лишний вес, и они не пройдут аудит переносимости.
 /usr/bin/find "$dest/app/node_modules" \
     -type d -path '*prebuilds/darwin-x64' -prune -exec /bin/rm -rf {} + \
     2>/dev/null || true

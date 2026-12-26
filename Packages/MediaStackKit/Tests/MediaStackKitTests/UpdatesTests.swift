@@ -70,7 +70,7 @@ final class UpdatesTests: XCTestCase {
         XCTAssertNil(update)
     }
 
-    // MARK: - Signed manifest
+    // MARK: - Подписанный манифест
 
     func testSignedManifestVerificationAndTamperDetection() throws {
         let key = Curve25519.Signing.PrivateKey()
@@ -131,7 +131,7 @@ final class UpdatesTests: XCTestCase {
         }
     }
 
-    // MARK: - Compatibility
+    // MARK: - Совместимость
 
     func testVersionRange() throws {
         let range = try XCTUnwrap(VersionRange(">=4.0.0 <5.0.0"))
@@ -212,7 +212,7 @@ final class UpdatesTests: XCTestCase {
         XCTAssertTrue(plan.updates.isEmpty)
     }
 
-    // MARK: - Backups
+    // MARK: - Резервные копии
 
     func testBackupCreateRestoreAndPrune() throws {
         let layout = TestSupport.makeLayout(root: root)
@@ -268,7 +268,7 @@ final class UpdatesTests: XCTestCase {
         XCTAssertEqual(try manager.list().count, 2)
     }
 
-    // MARK: - Journal and coordinator
+    // MARK: - Журнал и координатор
 
     func testJournalAppendReplacesSameEntry() throws {
         let journal = UpdateJournal(fileURL: root.appendingPathComponent("journal.json"))

@@ -1,7 +1,8 @@
 import Foundation
 
-/// A browser discovered by LaunchServices. The AppKit lookup lives in the app
-/// target; this value type and its normalization stay testable in the package.
+/// Браузер, найденный через LaunchServices. LookUp на AppKit живёт в цели
+/// приложения; этот value-тип и его нормализация остаются тестируемыми
+/// в пакете.
 struct BrowserCandidate: Sendable, Equatable, Identifiable {
     let bundleIdentifier: String
     let displayName: String
@@ -21,8 +22,8 @@ struct BrowserCandidate: Sendable, Equatable, Identifiable {
 }
 
 enum BrowserList {
-    /// Removes empty identifiers and duplicates, then sorts by display name.
-    /// The first occurrence of a bundle identifier wins.
+    /// Убирает пустые идентификаторы и дубликаты, затем сортирует по имени
+    /// для отображения. Побеждает первое вхождение bundle identifier.
     static func normalized(_ candidates: [BrowserCandidate]) -> [BrowserCandidate] {
         var seen: Set<String> = []
         var result: [BrowserCandidate] = []

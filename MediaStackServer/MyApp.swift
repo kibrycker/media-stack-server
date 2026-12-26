@@ -8,17 +8,17 @@ struct MyApp: App {
     @State private var model = AppModel()
 
     var body: some Scene {
-        // Wired once while the scenes are built, because in menu-bar mode no
-        // view ever appears at launch: the tray item still needs a way to
-        // raise the window, and configuration (and therefore component
-        // autostart) must not depend on a window showing up.
+        // Подключается один раз при построении сцен, потому что в режиме
+        // menu-bar при запуске не появляется ни одно представление: пункту в трее
+        // всё равно нужен способ поднять окно, а конфигурация (и, следовательно,
+        // автозапуск компонентов) не должна зависеть от появления окна.
         let _ = prepareLaunch()
 
         Window(model.localization[.appName], id: "main") {
             ContentView(model: model)
                 .onAppear {
-                    // The menu-bar item raises the window through the same
-                    // SwiftUI command the Settings menu uses.
+                    // Пункт в трее поднимает окно через ту же команду
+                    // SwiftUI, которую использует меню Settings.
                     model.openMainWindow = {
                         appDelegate.revealMainWindow()
                         openWindow(id: "main")
@@ -75,9 +75,9 @@ struct MyApp: App {
             appDelegate.revealMainWindow()
             openWindow(id: "main")
         }
-        // Configuration normally hangs off ContentView's .task; with the
-        // window suppressed at launch nothing would ever run it, so start it
-        // here. It is idempotent — the later .task call is a no-op.
+        // Конфигурация обычно висит на .task у ContentView; при подавленном
+        // окне при запуске так ничего и не выполнится, поэтому запускаем её
+        // здесь. Она идемпотентна — более поздний вызов .task ничего не делает.
         DispatchQueue.main.async {
             model.configure()
         }

@@ -1,27 +1,27 @@
 #!/usr/bin/env bash
 #
-# Stage every baseline artifact and refresh Resources/components.lock.json.
+# Раскладка всех базовых артефактов и обновление Resources/components.lock.json.
 #
-# Usage:
+# Использование:
 #   Scripts/vendor-all.sh
 #
-# Individual stages can be run on their own; see the scripts in this directory.
-# The script is idempotent: a second run reuses cached downloads and staged
-# trees and produces an identical lock file.
+# Отдельные этапы можно запускать по одному; см. скрипты в этом каталоге.
+# Скрипт идемпотентен: повторный запуск переиспользует скачанные кэши и
+# расложенные деревья и создаёт идентичный файл блокировки.
 
 set -euo pipefail
 
 SCRIPTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-# Prebuilt .NET services and the shared ffmpeg tool.
+# Готовые .NET-сервисы и общий инструмент ffmpeg.
 "$SCRIPTS_DIR/fetch-dotnet-components.sh"
 "$SCRIPTS_DIR/fetch-ffmpeg.sh"
 
-# Shared runtimes.
+# Общие рантаймы.
 "$SCRIPTS_DIR/fetch-python-runtime.sh"
 "$SCRIPTS_DIR/fetch-node-runtime.sh"
 
-# Components built from source or assembled from wheels.
+# Компоненты, собираемые из исходников или собираемые из wheel'ов.
 "$SCRIPTS_DIR/build-bazarr.sh"
 "$SCRIPTS_DIR/build-solver.sh"
 "$SCRIPTS_DIR/build-seerr.sh"

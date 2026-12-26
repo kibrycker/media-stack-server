@@ -1,7 +1,7 @@
 import Foundation
 
-/// Validated, immutable component catalog. This is the single source of truth for
-/// the UI, supervisor, provisioning, integrations and updates.
+/// Проверенный неизменяемый каталог компонентов. Единый источник истины
+/// для UI, супервизора, провижининга, интеграций и обновлений.
 struct ComponentCatalog: Sendable {
     static let supportedSchemaVersion = 1
 
@@ -64,10 +64,11 @@ struct ComponentCatalog: Sendable {
 
     var ids: [ComponentID] { components.map(\.componentID) }
 
-    /// Dependencies first; independent components keep manifest order.
+    /// Сначала зависимости; независимые компоненты сохраняют порядок манифеста.
     var startOrder: [ComponentID] { startSequence }
 
-    /// Reverse of `startOrder`: dependents stop before their dependencies.
+    /// Обратный порядок к `startOrder`: зависящие останавливаются раньше
+    /// своих зависимостей.
     var stopOrder: [ComponentID] { startSequence.reversed() }
 
     func directDependencies(of id: ComponentID) -> [ComponentID] {
@@ -80,7 +81,7 @@ struct ComponentCatalog: Sendable {
             .map(\.componentID)
     }
 
-    /// All components that directly or transitively depend on `id`.
+    /// Все компоненты, которые напрямую или косвенно зависят от `id`.
     func transitiveDependents(of id: ComponentID) -> [ComponentID] {
         var visited: Set<ComponentID> = []
         var queue = directDependents(of: id)
@@ -286,7 +287,8 @@ enum CatalogValidator {
         return issues
     }
 
-    /// Deterministic Kahn topological sort. Independent components keep manifest order.
+    /// Детерминированная топологическая сортировка Кана. Независимые
+    /// компоненты сохраняют порядок манифеста.
     static func startOrder(for components: [ComponentManifest]) -> [ComponentID] {
         let ids = components.map(\.id)
         var indexByID: [String: Int] = [:]

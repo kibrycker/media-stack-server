@@ -1,6 +1,7 @@
 import Foundation
 
-/// Stable identifier of a server component. Uses the same string as `components.lock.json`.
+/// Стабильный идентификатор серверного компонента. Использует ту же строку,
+/// что и `components.lock.json`.
 struct ComponentID: Hashable, Codable, Sendable, CustomStringConvertible,
     ExpressibleByStringLiteral, Comparable
 {

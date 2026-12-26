@@ -20,10 +20,10 @@ struct HTTPResult: Sendable {
 enum HTTPError: Error, LocalizedError, Equatable {
     case invalidURL(String)
     case transport(String)
-    /// The component's API refused the connection — typically the process has
-    /// just started and its listener is not up yet. Provisioning retries these
-    /// instead of failing the step on the first attempt (media-directory-reapply,
-    /// defect 3).
+    /// API компонента отклонил соединение — обычно процесс только что
+    /// запустился, и его слушатель ещё не поднят. Провижининг повторяет такие
+    /// попытки вместо падения шага с первой же попытки
+    /// (media-directory-reapply, дефект 3).
     case connectionFailed(String)
     case status(code: Int, body: String)
     case decoding(String)
@@ -49,8 +49,8 @@ enum HTTPError: Error, LocalizedError, Equatable {
     }
 }
 
-/// Thin async HTTP client with the few conveniences the component APIs need:
-/// JSON bodies, form bodies, basic auth and per-request headers.
+/// Лёгкий async HTTP-клиент с немногими удобствами, которые нужны API
+/// компонентов: JSON-тела, формы, basic auth и заголовки для каждого запроса.
 struct HTTPClient: Sendable {
     var baseURL: URL
     var defaultHeaders: [String: String]
@@ -136,9 +136,9 @@ struct HTTPClient: Sendable {
         }
     }
 
-    /// URLError codes that mean "nothing is listening right now". A component
-    /// that is still booting refuses connections for a moment; that is a
-    /// transient condition, not a broken configuration.
+    /// Коды URLError, означающие «сейчас никто не слушает». Компонент, который
+    /// ещё загружается, какое-то время отказывает в соединениях; это
+    /// временное состояние, а не сломанная конфигурация.
     private static let connectionFailureCodes: Set<URLError.Code> = [
         .cannotConnectToHost,
         .networkConnectionLost,
@@ -207,8 +207,9 @@ struct HTTPClient: Sendable {
         }
     }
 
-    /// Sends form-encoded data. `[String: [String]]` allows repeated keys, which
-    /// Bazarr uses for lists such as enabled languages.
+    /// Отправляет данные в кодировке формы. `[String: [String]]` допускает
+    /// повторяющиеся ключи, которые Bazarr использует для списков вроде
+    /// включённых языков.
     func postForm(_ path: String, fields: [(String, String)]) async throws -> HTTPResult {
         var components = URLComponents()
         components.queryItems = fields.map { URLQueryItem(name: $0.0, value: $0.1) }
